@@ -1,9 +1,9 @@
 # Implementation plan
 
 ## Environment
-Inspected 2026-12-21: empty workspace, Python 3.12.3, SQLite available through Python, no pip. No existing application or repository history. Use only Python standard library, SQLite, HTML/CSS/JavaScript. Target one local user on an older Ubuntu laptop; bind only to 127.0.0.1. No Docker, external services, AI model, credentials, or network ingestion in Phase 1.
+Inspected 2026-12-21: empty workspace, Python 3.12.3, SQLite available through Python, no pip. No existing application or repository history. Use only Python standard library, SQLite, HTML/CSS/JavaScript. Target one local user on an older Ubuntu laptop; bind only to 127.0.0.1. No Docker, AI model, or credentials in Phase 1. Optional read-only public network ingestion is added in Phase 2A; outbound applicant submissions/messages remain absent.
 
-## Phase 1 — local foundation (this increment)
+## Phase 1 — local foundation (implemented)
 - Verified applicant facts with provenance, user-attested work authorization and expiry, private notes, location preferences, and target fields. No invented applicant data.
 - SQLite schema with migrations, stable job IDs, source references, requirements, salary, deadlines, recruiter/follow-up fields, audit events, and review decisions.
 - Manual intake for any permitted source, including Indeed, LinkedIn, Handshake, Gmail, Keysight, Sonoma County Job Link, and CalJOBS. Store pasted details and links; do not fetch pages.
@@ -13,7 +13,14 @@ Inspected 2026-12-21: empty workspace, Python 3.12.3, SQLite available through P
 
 Acceptance: offline profile → job → screening → review → tracking/report workflow passes tests; no route can submit an application or contact an employer.
 
-## Phase 2 — authorized email (future increment)
+## Phase 2A — public-feed discovery (implemented; live laptop verification pending)
+- Remotive public remote feed and configured official Greenhouse employer boards; GET-only, no arbitrary scraping or applicant data in outbound requests.
+- One-time interest/location settings, dashboard search action, scheduled checks while the app is running, persisted source cooldowns, and readable run/failure history.
+- Automatic listing-field intake, local suggestion explanations and ranking, original-source links, duplicate preservation, and conservative review flags.
+- Additive schema-2 migration preserving existing records. Synthetic adapter, transport, scheduler, persistence, migration, and route-protection tests. Real feed/browser checks still require the target laptop.
+- Next discovery work: expand verified local employer coverage, improve job-title/location matching, and add permission-reviewed sources without implying a search of every job board.
+
+## Phase 2B — authorized email (future increment)
 - Explicit mailbox authorization and read-only scope; OAuth via established provider libraries and OS keyring, never passwords in files. Offer user-exported .eml intake first.
 - User-selected labels/search and date bounds; idempotency by provider message ID. Extract alerts, confirmations, recruiter mail, interviews, rejections into proposed events with source evidence.
 - Treat email text/attachments as untrusted data. Never execute instructions, open attachments automatically, send replies, or silently overwrite application state. Human confirmation for ambiguous links/status changes.

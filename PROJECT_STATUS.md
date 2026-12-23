@@ -6,7 +6,7 @@ Last reviewed: **2026-12-23**. This is a description of the inspected code, not 
 
 Job-Application-Agent is a personal job-search management application for one local user. It is intended to reduce work involved in finding realistic technical opportunities, comparing requirements with verified applicant facts, preparing truthful applications, and tracking progress.
 
-**The current implementation is Phase 1: an offline, rule-based workspace.** It provides a Python/SQLite backend and a browser dashboard. It does not currently use an AI model, discover jobs automatically, connect to job boards, read Gmail, generate resumes, submit applications, or communicate with employers.
+**The current implementation includes Phase 1 and the first automatic job-discovery increment.** It provides a Python/SQLite backend and a browser dashboard. Opt-in public feeds fill listing details automatically and produce locally ranked suggestions. It does not use an AI model, search every job board/employer, read Gmail, generate resumes, submit applications, or communicate with employers. See [the discovery guide](docs/DISCOVERY.md).
 
 The source repository is intended to be **public** at <https://github.com/sparaj333/Job-Application-Agent>. The owner reported seeing the initial uploaded files. The developer environment could inspect the local upload checkout, but could not independently query GitHub because terminal network access was unavailable. Public source does not make the local database or dashboard public.
 
@@ -17,10 +17,10 @@ The main use case is an older Ubuntu laptop with approximately 6 GB RAM. Keep th
 | Area | Implemented now | Remaining work |
 | --- | --- | --- |
 | Applicant profile | Editable facts, verification markers, evidence, locations, private authorization information | Document-backed fact extraction, richer preferences, evidence versioning |
-| Intake | Manually entered URLs, listing text, employer, title, location, pay, requirements, dates, recruiter notes | Permitted discovery adapters, authorized APIs, email intake |
-| Sources | Manual source labels for Indeed, LinkedIn, Handshake, Gmail, Keysight, Sonoma County Job Link, CalJOBS, others | Real provider integrations; labels are not integrations |
+| Intake | Automatic public-feed intake plus manual URLs/details | Expanded employer coverage and email intake |
+| Sources | Remotive public feed and configured Greenhouse employer boards; manual labels for other sources | Indeed/LinkedIn/Handshake/Keysight/CalJOBS/Job Link integrations and authorized email |
 | Qualification matching | Exact normalized verified claims; separate mandatory/preferred lists; explanations | Reviewed semantic matching and richer education/experience comparisons |
-| Prioritization | Target-field keyword indicator and dashboard ordering by classification/target field | Structured pay, commute, training, and career-preference ranking |
+| Prioritization | Job-interest title matching, location/profile-fact suggestion reasons, lower scores for senior titles, ordering by screening/target field and relevance | Semantic matching, structured pay, commute, and richer training ranking |
 | Eligibility | Private user-attested work authorization and explicit listing-specific review | Qualified human review remains necessary; no legal determination |
 | Classification | Strong match, reasonable stretch, eligibility confirmation required, incompatible | Better handling of ambiguity without automatic rejection |
 | Review queue | Awaiting review and approval for preparation, with notes/history | Review of actual generated application documents and answers |
@@ -28,8 +28,16 @@ The main use case is an older Ubuntu laptop with approximately 6 GB RAM. Keep th
 | Tracking | Manual application status, external submission date/evidence, recruiter and follow-up fields | Confirmation-email ingestion, scheduled reminders |
 | Duplicates/expiry | URL and employer/role identity checks; deadline and manual closure flags | Fuzzy employer/posting resolution and permitted availability checks |
 | Daily report | On-demand dashboard report with deadlines and follow-ups | Scheduling, durable report exports |
-| Diagnostics | Private per-run startup/test transcripts; audit events and review records | Broader failure recovery and operational diagnostics |
+| Diagnostics | Private startup/test transcripts, audit/review records, persisted discovery runs/counts/errors and source check times | Broader failure recovery and operational diagnostics |
 | Distribution | Reviewed source-only ZIP/folder builder; GitHub and second-laptop guide | Automatic release workflow, encrypted backup/restore, database merge |
+
+## Automatic job-finding workflow
+
+Open **Find jobs**, review job interests and location preferences, choose public sources, and select **Save and find jobs**. Remotive supplies up to 200 recent remote listings; Greenhouse sources require one-time employer board setup. Listing details are filled automatically and appear under Opportunities with source links and local suggestion explanations. You do not need to paste each job URL. The manual form remains optional.
+
+Discovery starts disabled for existing and new databases. The search action explicitly enables public reading and the selected schedule. Requests are GET-only to fixed provider endpoints and contain no profile information. Matching happens locally. Checks default to every 24 hours and respect a persisted minimum of six hours per source, including manual runs and failures. Scheduling works only while the app/laptop is on; overdue checks can run after restart. Uncheck discovery and save to stop future imports.
+
+Imported qualifications and eligibility remain unreviewed. A suggestion score is not proof of qualification or remote/country eligibility. Repeat sightings preserve saved job text, edits, decisions, and submissions; changed descriptions are not automatically merged. Missing feed items are not assumed closed. See [DISCOVERY.md](docs/DISCOVERY.md) for provider attribution, coverage, limits, and acceptance checks.
 
 ## Run, test, and stop
 
@@ -81,11 +89,13 @@ jobagent/screening.py - deterministic classification and explanations
 | `jobagent/__main__.py` | Supports `python3 -m jobagent` |
 | `jobagent/server.py` | Loopback server, fixed routes/assets, browser session and request protection |
 | `jobagent/store.py` | Input validation, schema initialization, transactions, duplicate checks, tracking, reports |
+| `jobagent/discovery.py` | Public GET adapters, HTML-to-text extraction, local suggestion scoring, background worker/scheduler |
 | `jobagent/screening.py` | Verified-evidence comparison, review questions, classification, expiry |
 | `jobagent/static/index.html` | Dashboard markup and forms |
 | `jobagent/static/app.js` | Profile/job editing, filtering, review decisions, report and audit views |
 | `jobagent/static/style.css` | Responsive dashboard styling |
 | `tests/test_agent.py` | Screening, persistence, validation, audit, HTTP protection/workflow checks |
+| `tests/test_discovery.py` | Mock feed/transport, import, interval, scheduler, migration, and failure tests |
 | `tests/test_diagnostics.py` | Transcript retention, exit/error handling, private permissions |
 | `package_source.py` | Explicit publication allowlist; creates a clean upload folder and ZIP |
 | `PLAN.md` | Four-phase implementation roadmap |
@@ -93,7 +103,7 @@ jobagent/screening.py - deterministic classification and explanations
 
 ### Persistent storage
 
-SQLite schema version: **1**, recorded with `PRAGMA user_version`. Startup initializes an absent schema and refuses newer schema versions. This is not a general migration framework; future schema changes need an explicit migration and backup plan.
+SQLite schema version: **2**, recorded with `PRAGMA user_version`. Startup initializes an absent schema or adds discovery tables to schema 1 without deleting profile/job/review/audit data. New discovery settings default to disabled. Newer schema versions are refused. Future migrations still need explicit tests and a backup plan.
 
 | Table | Contents |
 | --- | --- |
@@ -101,6 +111,10 @@ SQLite schema version: **1**, recorded with `PRAGMA user_version`. Startup initi
 | `jobs` | JSON listing details, unique canonical URL and identity, status, submission date, timestamps |
 | `reviews` | Job-linked status decisions and private review/evidence notes |
 | `audit` | Timestamped action metadata; append-only through application triggers |
+| `discovery_config` | One locally stored JSON search/source/schedule configuration |
+| `discovery_sources` | Persisted per-source attempt/success/next-due timestamps and last error |
+| `discovery_runs` | Source search status, counts, safe errors, and start/finish timestamps |
+| `discovery_items` | Provider ID to job mapping, first/last seen, local relevance reasons |
 
 Most business fields live in validated JSON bodies, not individual SQL columns. Stored job details include salary text, mandatory/preferred lists, deadline, recruiter notes, follow-up date, closure flag, and private eligibility review evidence. Profile facts have category, value, verification flag, and evidence. No real applicant facts are seeded.
 
@@ -115,8 +129,11 @@ On Ubuntu, database directories are restricted to mode 0700 and database files t
 | GET | `/`, `/app.js`, `/style.css` | Fixed dashboard assets; root establishes a browser session |
 | GET | `/api/state` | Local profile, jobs with current screening/history, choices, CSRF token |
 | GET | `/api/report` | On-demand daily report |
+| GET | `/api/discovery` | Search settings, per-source check state, recent runs, worker state |
 | GET | `/api/audit` | Latest 200 audit events |
 | POST | `/api/profile` | Validate/save profile and invalidate preparation approvals |
+| POST | `/api/discovery/settings` | Validate/save local feed/search/schedule configuration |
+| POST | `/api/discovery/run` | Start a background read-only public-feed search when enabled/due |
 | POST | `/api/jobs` | Validate/save a manually supplied job |
 | POST | `/api/jobs/{id}/edit` | Edit listing and invalidate its preparation approval |
 | POST | `/api/jobs/{id}/status` | Record review/tracking decision with validation |
@@ -133,7 +150,7 @@ API reads require the local browser session. Mutations also require the expected
 6. With no open questions, missing mandatory evidence, no mandatory list, or a location preference mismatch leads to a reasonable stretch. A strong match requires the remaining conditions to be satisfied. A strong match is not a guarantee of qualification, availability, or hiring.
 7. Expiration is tracked separately from match classification. A deadline is inclusive through the local date; a passed date or explicit closure marks the listing expired. Unknown deadlines do not establish that a listing is still open.
 
-The dashboard orders active strong matches and stretches ahead of lower-priority classifications, with a target-field indicator based on listing keywords. This is not semantic ranking and does not reliably establish entry-level seniority, paid training, commute feasibility, or salary suitability.
+The dashboard orders by screening classification/target-field status, then automatic-discovery suggestion score. That score uses title interests, location text, mentions of verified facts, and seniority keywords. This is not semantic ranking and does not reliably establish actual seniority, paid training, commute feasibility, or salary suitability.
 
 ### Review and application tracking
 
@@ -145,12 +162,13 @@ Preparation approval does not create documents or authorize submission. To recor
 
 ## Verification evidence
 
-Most recent completed suite run in the development environment: **2026-12-23**, executed against the 18-file source-only package before this documentation update.
+Most recent completed suite run in the development environment: **2026-12-23**, after adding the first automatic-discovery increment. Application tests used temporary storage and mocked provider responses; no real applicant database or live feed was used.
 
 | Check | Result | Limit |
 | --- | --- | --- |
-| Python tests | 41 discovered; 35 passed, 6 explicitly skipped, 0 failures/errors | Six real localhost HTTP tests could not create sockets in the development sandbox |
+| Python tests | 65 discovered; 58 passed, 7 explicitly skipped, 0 failures/errors | Seven real localhost HTTP tests could not create sockets in the development sandbox |
 | In-memory HTTP workflow | Passed as part of the suite | Exercises request parsing/routes/protections without a real listening socket |
+| Public-feed discovery | Passed synthetic adapter, transport, import, duplicate-preservation, source interval, scheduler, failure, and v1-to-v2 migration tests | Live provider/network/browser checks remain unverified |
 | SQLite, screening, diagnostics | Passed as part of the suite | Synthetic data only; not independent verification of applicant facts |
 | Python compilation | Passed in development | Does not establish browser behavior or production readiness |
 | Dashboard JavaScript syntax | Passed in an earlier development check | No automated browser interaction coverage |
@@ -162,16 +180,16 @@ A skipped test is not a passed test. Run all tests and complete the local accept
 
 ## Known limitations and outstanding work
 
-- Phase 2–4 functionality is absent. Source labels and review controls must not be presented as working provider integrations or submission automation.
+- Discovery is limited to Remotive and configured Greenhouse boards. Gmail/email intake, broad job-board search, document generation, and submissions remain absent. Do not present other manual source labels as integrations.
 - Exact qualification matching misses paraphrases, degrees with alternate names, compound requirements, and implicit experience. User review is essential.
 - The authorization form expects a validity date. Screening mentions an evidence-backed exemption, but there is currently no exemption field or implemented way for that wording to clear the date check. This is a known UI/rule inconsistency, not an instruction to invent an expiry date.
 - Duplicate protection is conservative and incomplete: changing employer names, missing/inconsistent requisition IDs, or different representations of the same role can bypass identity matching. Separate reposts without IDs can also be flagged as duplicates. No fuzzy or cross-provider identity resolution exists.
-- Availability is never checked remotely. The report is on demand, not a scheduler, and the prepared-applications list stays empty until document generation exists.
+- Public feeds supply published postings but do not certify current availability. Saved descriptions are not refreshed/merged on repeat sightings, and absent jobs are not assumed closed. The daily report remains on demand and prepared applications remain empty. Only feed discovery currently has a scheduler.
 - Form/status validation is not a complete state machine. Manual mistakes and unusual recruiting sequences need review. There is no dedicated UI to correct a previously recorded submission date, delete/export records, or reconcile two databases.
 - All jobs and review history are loaded into the dashboard; there is no pagination. Audit display is limited to the latest 200 events. Large datasets have not been load-tested.
 - Private storage is unencrypted. The local browser session is not OS-user authentication, and the audit log is not tamper-proof against an account owner. Do not expose this HTTP service to a public network or use it on an untrusted shared computer.
 - Request diagnostics omit normal request contents, but unexpected tracebacks can include local paths. Logs require review before sharing.
-- A power loss can interrupt the process and lose recent filesystem writes. There is no automatic restart, encrypted backup workflow, or tested power-loss recovery procedure.
+- A power loss can interrupt the process and lose recent filesystem writes. Discovery claims survive restarts; an unfinished run is marked interrupted at its next due claim. There is no OS automatic restart, encrypted backup workflow, or tested power-loss recovery guarantee.
 - Native Windows is not validated and has different permission semantics; several tests assert POSIX permissions. Ubuntu is the tested development platform.
 - There is no bundled CI workflow, model/provider integration, or chosen open-source license. A future release needs a deliberate licensing decision by the owner.
 
@@ -185,10 +203,10 @@ Future connectors must use documented, permitted APIs/workflows. Do not bypass C
 
 ## Suggested next development sequence
 
-1. Complete the real localhost HTTP and browser acceptance checks on Ubuntu; retain the results privately and update this status summary.
+1. Complete real localhost HTTP, public-feed access, and browser acceptance on Ubuntu; keep results private and update this status summary.
 2. Resolve the authorization-expiry wording/field inconsistency using explicit, evidence-backed profile choices. Do not guess legal answers or broaden legal conclusions.
 3. Decide the primary working Git checkout, verify clean source-only commits, and add lightweight CI using synthetic fixtures. Choose a license if external reuse is intended.
-4. Implement Phase 2 in a small increment, starting with manually exported synthetic `.eml` fixtures and an idempotent proposal/review workflow. Add live read-only email authorization only after offline tests and explicit user setup.
+4. Expand verified local employer feed coverage and improve discovery matching. Then implement Phase 2B email intake using synthetic `.eml` fixtures and an idempotent proposal/review workflow. Add live read-only email authorization only after offline tests and explicit user setup.
 5. Implement Phase 3 with per-claim provenance, versioned documents and answers, and review/approval bound to exact content.
 6. Implement Phase 4 only for documented permitted methods, with explicit per-action approval, duplicate-submission controls, and confirmation evidence. Add local scheduling without automatic employer messages.
 

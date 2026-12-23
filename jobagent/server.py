@@ -1,4 +1,4 @@
-"""Loopback-only dashboard. No file serving, fetching, email, or submission routes."""
+"""Loopback dashboard with opt-in read-only public job feeds; no submissions."""
 import argparse
 import json
 import os
@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .store import SOURCES, STATUSES, Store
+from .discovery import DiscoveryService
 
 STATIC = Path(__file__).parent / 'static'
 MAX_BODY = 256_000
@@ -17,11 +18,16 @@ class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
     def __init__(self, port, store):
         self.store = store
+        self.discovery = DiscoveryService(store)
         self.session = secrets.token_urlsafe(32)
         self.csrf = secrets.token_urlsafe(32)
         super().__init__(('127.0.0.1', port), Handler)
         self.origin = f'http://127.0.0.1:{self.server_port}'
         self.authority = f'127.0.0.1:{self.server_port}'
+
+    def server_close(self):
+        self.discovery.stop()
+        super().server_close()
 
 class Handler(BaseHTTPRequestHandler):
     server_version = 'LocalJobAgent'
@@ -92,6 +98,10 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, {'profile': self.server.store.profile(), 'jobs': self.server.store.jobs(),
                              'sources': SOURCES, 'statuses': STATUSES, 'csrf': self.server.csrf,
                              'live_operations': False})
+        elif self.path == '/api/discovery':
+            self.server.store.record_access(self.path)
+            service = getattr(self.server, 'discovery', None)
+            self.reply(200, service.state() if service else self.server.store.discovery_state())
         elif self.path == '/api/report':
             self.server.store.record_access(self.path)
             self.reply(200, self.server.store.report())
@@ -118,6 +128,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('Expected a JSON object.')
             if self.path == '/api/profile':
                 result = self.server.store.save_profile(raw)
+            elif self.path == '/api/discovery/settings':
+                result = self.server.store.save_discovery_config(raw)
+            elif self.path == '/api/discovery/run':
+                result = self.server.discovery.trigger()
             elif self.path == '/api/jobs':
                 result = self.server.store.save_job(raw)
             else:
@@ -142,7 +156,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Private loopback job application workspace (Phase 1).')
+    parser = argparse.ArgumentParser(description='Local job workspace with optional public-feed discovery.')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--data-dir', default=str(Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share')) / 'job-agent'))
     args = parser.parse_args()
@@ -152,8 +166,9 @@ def main():
         server = LocalServer(args.port, store)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
-    print(f'Local dashboard: {server.origin}\nPrivate data: {store.directory}\nLive operations: disabled. Ctrl+C to stop.', flush=True)
+    print(f'Local dashboard: {server.origin}\nPrivate data: {store.directory}\nApplication submissions and employer messages: disabled. Ctrl+C to stop.', flush=True)
     try:
+        server.discovery.start()
         server.serve_forever()
     except KeyboardInterrupt:
         pass

@@ -16,3 +16,7 @@ Use a disposable data directory outside the source tree and synthetic data. Neve
 12. Stop the server and remove the disposable directory when done.
 
 Development environment: OS socket creation is blocked. Database, screening, and in-memory HTTP tests can run; real localhost HTTP/browser acceptance remains a laptop check.
+
+## Automatic discovery acceptance (schema 2)
+
+Follow [the discovery guide](DISCOVERY.md) using a disposable data directory. Run one public-feed search, check automatic field filling/source links/local suggestion reasons, confirm immediate repeats respect cooldowns, and verify saved jobs/reviews survive repeats and restart. Test offline failure visibility and disabling the scheduler. An actual API/network/browser check is required: synthetic tests do not establish provider reachability. No real applications or employer messages are involved.

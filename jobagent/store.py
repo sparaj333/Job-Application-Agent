@@ -3,7 +3,7 @@ import json
 import os
 import sqlite3
 from contextlib import contextmanager
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -110,7 +110,7 @@ class Store:
         self.path.chmod(0o600)
         with self.connect() as db:
             version = db.execute('PRAGMA user_version').fetchone()[0]
-            if version > 1:
+            if version > 2:
                 raise ValueError('Database schema is newer than this application.')
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS profile (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL, updated TEXT NOT NULL);
@@ -126,8 +126,32 @@ class Store:
                   decision TEXT NOT NULL, note TEXT NOT NULL, timestamp TEXT NOT NULL);
                 CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;
                 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;
-                PRAGMA user_version=1;
             ''')
+            # Additive v1 -> v2 migration: preserve all profile/job/review/audit rows.
+            db.executescript('''
+                BEGIN IMMEDIATE;
+                CREATE TABLE IF NOT EXISTS discovery_config (
+                  id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS discovery_sources (
+                  source_key TEXT PRIMARY KEY, last_attempt TEXT NOT NULL DEFAULT '',
+                  last_success TEXT NOT NULL DEFAULT '', next_due TEXT NOT NULL DEFAULT '',
+                  last_error TEXT NOT NULL DEFAULT '');
+                CREATE TABLE IF NOT EXISTS discovery_runs (
+                  id INTEGER PRIMARY KEY, source_key TEXT NOT NULL, started TEXT NOT NULL,
+                  finished TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'running',
+                  counts TEXT NOT NULL DEFAULT '{}', error TEXT NOT NULL DEFAULT '');
+                CREATE TABLE IF NOT EXISTS discovery_items (
+                  source_key TEXT NOT NULL, external_id TEXT NOT NULL,
+                  job_id INTEGER NOT NULL REFERENCES jobs(id), first_seen TEXT NOT NULL,
+                  last_seen TEXT NOT NULL, relevance TEXT NOT NULL,
+                  PRIMARY KEY(source_key,external_id));
+                CREATE INDEX IF NOT EXISTS discovery_items_job ON discovery_items(job_id);
+                PRAGMA user_version=2;
+                COMMIT;
+            ''')
+            if not db.execute('SELECT 1 FROM discovery_config').fetchone():
+                from .discovery import DEFAULT_CONFIG
+                db.execute('INSERT INTO discovery_config VALUES(1,?)', (json.dumps(DEFAULT_CONFIG),))
             if not db.execute('SELECT 1 FROM profile').fetchone():
                 db.execute('INSERT INTO profile VALUES (1,?,?)', (json.dumps(validate_profile({})), now()))
                 self.audit(db, 'initialized', 'workspace', '')
@@ -202,8 +226,12 @@ class Store:
             for r in db.execute('SELECT * FROM reviews ORDER BY id DESC'):
                 history.setdefault(r['job_id'], []).append(dict(r))
             jobs = [self.unpack(r, profile) for r in db.execute('SELECT * FROM jobs ORDER BY created DESC')]
+            discoveries = {}
+            for item in db.execute('SELECT * FROM discovery_items ORDER BY last_seen DESC'):
+                discoveries.setdefault(item['job_id'], self.discovery_item(item))
             for job in jobs:
                 job['reviews'] = history.get(job['id'], [])
+                job['discovery'] = discoveries.get(job['id'])
             return jobs
 
     def job(self, job_id):
@@ -214,6 +242,8 @@ class Store:
             profile = json.loads(db.execute('SELECT body FROM profile WHERE id=1').fetchone()[0])
             job = self.unpack(row, profile)
             job['reviews'] = [dict(r) for r in db.execute('SELECT * FROM reviews WHERE job_id=? ORDER BY id DESC', (job_id,))]
+            item = db.execute('SELECT * FROM discovery_items WHERE job_id=? ORDER BY last_seen DESC LIMIT 1', (job_id,)).fetchone()
+            job['discovery'] = self.discovery_item(item) if item else None
             return job
 
     def transition(self, job_id, raw):
@@ -259,7 +289,7 @@ class Store:
         jobs = self.jobs()
         today = str(date.today())
         active = [j for j in jobs if j['status'] not in ('withdrawn', 'rejected', 'offer')]
-        return {'date': today, 'new_opportunities': [j for j in jobs if str(datetime.fromisoformat(j['created']).astimezone().date()) == today],
+        return {'date': today, 'discovery_runs': self.discovery_state()['runs'][:10], 'new_opportunities': [j for j in jobs if str(datetime.fromisoformat(j['created']).astimezone().date()) == today],
                 'prepared_applications': [],
                 'preparation_note': 'Document generation starts in Phase 3; preparation approval is not a prepared application.',
                 'awaiting_review': [j for j in active if j['status'] == 'awaiting_review'],
@@ -268,3 +298,84 @@ class Store:
                 'upcoming_deadlines': sorted([j for j in active if j['deadline'] and 0 <= (date.fromisoformat(j['deadline']) - date.today()).days <= 7 and not j['screening']['expired']], key=lambda j: j['deadline']),
                 'follow_ups_due': [j for j in active if j['follow_up'] and j['follow_up'] <= today],
                 'expired': [j for j in jobs if j['screening']['expired']]}
+
+    @staticmethod
+    def discovery_item(item):
+        return {'source_key': item['source_key'], 'first_seen': item['first_seen'],
+                'last_seen': item['last_seen'], 'relevance': json.loads(item['relevance'])}
+
+    def discovery_config(self):
+        with self.connect() as db:
+            return json.loads(db.execute('SELECT body FROM discovery_config WHERE id=1').fetchone()[0])
+
+    def save_discovery_config(self, raw):
+        from .discovery import validate_config
+        config = validate_config(raw)
+        with self.connect() as db:
+            db.execute('UPDATE discovery_config SET body=? WHERE id=1', (json.dumps(config),))
+            self.audit(db, 'discovery_settings_updated', 'discovery', 1,
+                       'Public feed reading enabled.' if config['enabled'] else 'Public feed reading disabled.')
+        return config
+
+    def discovery_state(self):
+        with self.connect() as db:
+            config = json.loads(db.execute('SELECT body FROM discovery_config WHERE id=1').fetchone()[0])
+            sources = {r['source_key']: dict(r) for r in db.execute('SELECT * FROM discovery_sources')}
+            runs = []
+            for row in db.execute('SELECT * FROM discovery_runs ORDER BY id DESC LIMIT 50'):
+                run = dict(row)
+                run['counts'] = json.loads(run['counts'])
+                runs.append(run)
+            return {'config': config, 'sources': sources, 'runs': runs}
+
+    def claim_discovery_source(self, key, interval_hours):
+        from .discovery import source_key
+        stamp = now()
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            config = json.loads(db.execute('SELECT body FROM discovery_config WHERE id=1').fetchone()[0])
+            if not config['enabled'] or not any(source_key(s) == key and s['enabled'] for s in config['sources']):
+                return None
+            row = db.execute('SELECT * FROM discovery_sources WHERE source_key=?', (key,)).fetchone()
+            if row and row['next_due'] and row['next_due'] > stamp:
+                return None
+            db.execute("UPDATE discovery_runs SET status='interrupted',finished=?,error='Previous run did not finish; prior imports are retained.' WHERE source_key=? AND status='running'", (stamp, key))
+            due = (datetime.fromisoformat(stamp) + timedelta(hours=max(6, interval_hours))).isoformat(timespec='microseconds')
+            db.execute('INSERT INTO discovery_sources(source_key,last_attempt,next_due) VALUES(?,?,?) ON CONFLICT(source_key) DO UPDATE SET last_attempt=excluded.last_attempt,next_due=excluded.next_due', (key, stamp, due))
+            run_id = db.execute('INSERT INTO discovery_runs(source_key,started) VALUES(?,?)', (key, stamp)).lastrowid
+            self.audit(db, 'discovery_started', 'feed', key)
+            return run_id
+
+    def finish_discovery_source(self, run_id, key, counts, error):
+        stamp = now()
+        with self.connect() as db:
+            db.execute('UPDATE discovery_runs SET finished=?,status=?,counts=?,error=? WHERE id=?',
+                       (stamp, 'failed' if error else 'completed', json.dumps(counts), error, run_id))
+            if error:
+                db.execute('UPDATE discovery_sources SET last_error=? WHERE source_key=?', (error, key))
+            else:
+                db.execute('UPDATE discovery_sources SET last_success=?,last_error=? WHERE source_key=?', (stamp, '', key))
+            self.audit(db, 'discovery_failed' if error else 'discovery_completed', 'feed', key,
+                       json.dumps({'counts': counts, 'error': error}))
+
+    def import_discovered_job(self, key, external_id, raw, relevance):
+        job = validate_job(raw)
+        identity = norm(job['employer']) + '|' + (('req:' + norm(job['requisition_id'])) if job['requisition_id']
+                    else ('role:' + norm(job['title']) + '|' + norm(job['location'])))
+        stamp = now()
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            previous = db.execute('SELECT job_id FROM discovery_items WHERE source_key=? AND external_id=?', (key, external_id)).fetchone()
+            existing = db.execute('SELECT id FROM jobs WHERE canonical_url=? OR identity=? ORDER BY id LIMIT 1', (job['url'], identity)).fetchone()
+            created = not (previous or existing)
+            if previous:
+                job_id = previous['job_id']
+            elif existing:
+                job_id = existing['id']
+            else:
+                job_id = db.execute('INSERT INTO jobs(body,canonical_url,identity,created,updated) VALUES(?,?,?,?,?)',
+                                    (json.dumps(job), job['url'], identity, stamp, stamp)).lastrowid
+            db.execute('INSERT INTO discovery_items VALUES(?,?,?,?,?,?) ON CONFLICT(source_key,external_id) DO UPDATE SET last_seen=excluded.last_seen,relevance=excluded.relevance',
+                       (key, external_id, job_id, stamp, stamp, json.dumps(relevance)))
+            self.audit(db, 'job_discovered' if created else 'discovery_duplicate_seen', 'job', job_id, key)
+            return created

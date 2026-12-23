@@ -12,7 +12,8 @@ Git status, README.md, PROJECT_STATUS.md, PLAN.md, and docs/LOCAL_CHECK.md.
 Use the checked-out code and current test results as evidence. Documentation
 is a dated snapshot and can become stale. Preserve existing user changes.
 
-Current stage: Phase 1 is implemented using Python standard library + SQLite
+Current stage: Phase 1 plus the first public-feed discovery increment are
+implemented using Python standard library + SQLite
 and plain HTML/CSS/JavaScript. There are no third-party Python dependencies.
 The dashboard runs on IPv4 loopback at http://127.0.0.1:8765. Start it with
 python3 start.py. Run checks with python3 start.py --check or
@@ -22,13 +23,18 @@ Implemented: verified applicant facts with evidence, manual job intake,
 explainable exact-evidence screening, four classifications, duplicate and
 expiry checks, preparation-review decisions, manual application tracking,
 on-demand reports, private audit/review history, and diagnostic logs.
+Optional automatic discovery reads Remotive and configured employer Greenhouse
+public feeds, fills listing details, ranks suggestions locally, and supports
+scheduled checks while the app is running. It is disabled until user-enabled.
+See docs/DISCOVERY.md. SQLite schema 2 adds discovery tables and preserves v1 data.
 
-Not implemented: automatic job discovery, job-board/API connectors, Gmail
-reading, AI generation, tailored resumes/letters/screening answers, live
+Not implemented: broad internet/all-employer discovery, restricted job-board
+connectors, Gmail reading, AI generation, tailored resumes/letters/screening answers, live
 submission, employer messaging, scheduled reports, and database sync.
-Do not treat source labels or preparation approval as those features.
+Only Remotive and Greenhouse have discovery adapters. Other source labels and
+preparation approval must not be presented as working integrations or submissions.
 
-The latest documented suite run had 41 tests: 35 passed and 6 real localhost
+The latest documented suite run had 65 tests: 58 passed and 7 real localhost
 HTTP tests were skipped because the development environment blocked sockets.
 The dashboard was shown loading in an owner-provided screenshot; full browser
 acceptance and native Windows remain unverified. Re-run appropriate checks
@@ -63,6 +69,10 @@ you can commit or push. Account connection, Git authentication, writable
 repository metadata, and network access are distinct. The original development
 folder and an upload checkout may both exist; identify the intended checkout.
 Never force-push, overwrite user work, or claim publication without evidence.
+
+Use synthetic/mocked public feeds in tests. Do not enable network reads or alter
+real applicant data during development. Keep original source attribution, fixed
+GET endpoints, minimum six-hour per-feed cooldowns, and no profile transmission.
 
 First explain the inspected state and the smallest useful next increment.
 Then complete the requested work within the authorized scope, documenting

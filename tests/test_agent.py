@@ -121,7 +121,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(os.stat(reopened.path).st_mode & 0o777, 0o600)
         self.assertEqual(os.stat(reopened.directory).st_mode & 0o777, 0o700)
         with reopened.connect() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 1)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
 
     def test_private_data_rejected_inside_project(self):
         with self.assertRaisesRegex(ValueError, 'outside'):
@@ -304,6 +304,17 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.request('POST', '/api/profile', {}, {'Content-Type': 'text/plain'})[0], 400)
         self.assertEqual(self.store.profile()['name'], '')
 
+    def test_discovery_routes_defaults_validation_and_request_protection(self):
+        self.login()
+        code, _, body = self.request('GET', '/api/discovery')
+        self.assertEqual(code, 200)
+        self.assertFalse(json.loads(body)['config']['enabled'])
+        self.assertEqual(self.request('POST', '/api/discovery/run', {})[0], 400)
+        self.assertEqual(self.request('POST', '/api/discovery/run', {}, {'X-CSRF-Token': ''})[0], 403)
+        self.assertEqual(self.request('POST', '/api/discovery/settings', {'interval_hours': 1})[0], 400)
+        from jobagent.discovery import DEFAULT_CONFIG
+        self.assertEqual(self.request('POST', '/api/discovery/settings', DEFAULT_CONFIG)[0], 200)
+
     def test_complete_offline_workflow_and_no_submission(self):
         self.login()
         self.assertEqual(self.request('POST', '/api/profile', profile())[0], 200)
@@ -330,6 +341,8 @@ class InMemoryHTTPTests(HTTPTests):
         self.server = SimpleNamespace(store=self.store, session=secrets.token_urlsafe(32),
                                       csrf=secrets.token_urlsafe(32), server_port=8765,
                                       authority='127.0.0.1:8765', origin='http://127.0.0.1:8765')
+        from jobagent.discovery import DiscoveryService
+        self.server.discovery = DiscoveryService(self.store)
         self.cookie = ''
         self.csrf = ''
 
