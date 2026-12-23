@@ -12,7 +12,7 @@ Git status, README.md, PROJECT_STATUS.md, PLAN.md, and docs/LOCAL_CHECK.md.
 Use the checked-out code and current test results as evidence. Documentation
 is a dated snapshot and can become stale. Preserve existing user changes.
 
-Current stage: Phase 1 plus the first public-feed discovery increment are
+Current stage: Phase 1 plus the public-feed discovery increments are
 implemented using Python standard library + SQLite
 and plain HTML/CSS/JavaScript. There are no third-party Python dependencies.
 The dashboard runs on IPv4 loopback at http://127.0.0.1:8765. Start it with
@@ -23,7 +23,7 @@ Implemented: verified applicant facts with evidence, manual job intake,
 explainable exact-evidence screening, four classifications, duplicate and
 expiry checks, preparation-review decisions, manual application tracking,
 on-demand reports, private audit/review history, and diagnostic logs.
-Optional automatic discovery reads Remotive and configured employer Greenhouse
+Optional automatic discovery reads Remotive and configured employer Greenhouse/Lever
 public feeds, fills listing details, ranks suggestions locally, and supports
 scheduled checks while the app is running. It is disabled until user-enabled.
 See docs/DISCOVERY.md. SQLite schema 2 adds discovery tables and preserves v1 data.
@@ -31,10 +31,12 @@ See docs/DISCOVERY.md. SQLite schema 2 adds discovery tables and preserves v1 da
 Not implemented: broad internet/all-employer discovery, restricted job-board
 connectors, Gmail reading, AI generation, tailored resumes/letters/screening answers, live
 submission, employer messaging, scheduled reports, and database sync.
-Only Remotive and Greenhouse have discovery adapters. Other source labels and
+Only Remotive, Greenhouse, and global Lever have discovery adapters.
+Starter employer cards are opt-in; title expansions suggest roles, never
+establish qualifications or add applicant skills. Other source labels and
 preparation approval must not be presented as working integrations or submissions.
 
-The latest documented suite run had 65 tests: 58 passed and 7 real localhost
+The latest documented suite run had 81 tests: 74 passed and 7 real localhost
 HTTP tests were skipped because the development environment blocked sockets.
 The dashboard was shown loading in an owner-provided screenshot; full browser
 acceptance and native Windows remain unverified. Re-run appropriate checks

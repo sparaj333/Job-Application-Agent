@@ -20,3 +20,7 @@ Development environment: OS socket creation is blocked. Database, screening, and
 ## Automatic discovery acceptance (schema 2)
 
 Follow [the discovery guide](DISCOVERY.md) using a disposable data directory. Run one public-feed search, check automatic field filling/source links/local suggestion reasons, confirm immediate repeats respect cooldowns, and verify saved jobs/reviews survive repeats and restart. Test offline failure visibility and disabling the scheduler. An actual API/network/browser check is required: synthetic tests do not establish provider reachability. No real applications or employer messages are involved.
+
+## Expanded employer discovery acceptance
+
+In Find jobs, select **Add starter employers**, verify LG Electronics/ANYbotics appear in the editable selected feeds, and save. Reopen settings and confirm the correct Greenhouse/Lever provider is retained. Adding the starters again must not duplicate them. Check a Lever run, original hosted listing link, supplied salary/location, and unknown eligibility state. A title such as Desktop Support should be suggested for IT support, while its qualification evidence still requires actual verified facts. No new employer should be enabled merely by updating the code.

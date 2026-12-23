@@ -133,6 +133,7 @@ async function init() {
   $('#discovery-form').addEventListener('submit', saveDiscovery);
   $('#refresh-discovery').addEventListener('click', safe(() => loadDiscovery()));
   $('#add-employer-feed').addEventListener('click', () => addEmployerFeed());
+  $('#add-starter-feeds').addEventListener('click', () => { const count = sourceCatalog.filter(addStarterSource).length; notify(count + ' starter employer feed(s) added to this form. Save and find jobs to start.'); });
   $('#add-job').addEventListener('click', () => editJob()); $('#job-form').addEventListener('submit', saveJob);
   $('#close-job').addEventListener('click', () => $('#job-dialog').close()); $('#close-detail').addEventListener('click', () => $('#detail-dialog').close());
   $('#refresh-report').addEventListener('click', safe(report));
@@ -144,28 +145,47 @@ async function init() {
 }
 
 let discoveryPoll = null;
+let sourceCatalog = [];
 function addEmployerFeed(source = {}) {
+  if (document.querySelectorAll('.feed-row').length >= 5) { notify('At most five employer feeds can be added alongside Remotive.', true); return false; }
   const row = node('div', undefined, 'feed-row');
+  const provider = node('select'); provider.setAttribute('aria-label', 'Employer feed provider'); provider.append(option('greenhouse', 'Greenhouse'), option('lever', 'Lever')); provider.value = source.provider || 'greenhouse';
   const employer = node('input'); employer.value = source.employer || ''; employer.placeholder = 'Employer name'; employer.maxLength = 200; employer.setAttribute('aria-label', 'Feed employer name');
-  const board = node('input'); board.value = source.board || ''; board.placeholder = 'Greenhouse board token'; board.maxLength = 80; board.setAttribute('aria-label', 'Greenhouse board token');
+  const board = node('input'); board.value = source.board || ''; board.placeholder = 'Public board token'; board.maxLength = 80; board.setAttribute('aria-label', 'Public board token');
   const label = node('label', undefined, 'check'); const enabled = node('input'); enabled.type = 'checkbox'; enabled.checked = source.enabled !== false; label.append(enabled, document.createTextNode('Enabled'));
-  row.append(employer, board, label, button('Remove', () => row.remove())); $('#employer-feeds').append(row);
+  row.append(provider, employer, board, label, button('Remove', () => row.remove())); $('#employer-feeds').append(row); return true;
 }
+function addStarterSource(source) {
+  const exists = [...document.querySelectorAll('.feed-row')].some(row => row.querySelector('select').value === source.provider && row.querySelectorAll('input')[1].value.trim() === source.board);
+  if (exists) return false;
+  if (!addEmployerFeed({...source, enabled: true})) return false;
+  $('#custom-employer-feeds').open = true;
+  return true;
+}
+function renderSourceCatalog() {
+  $('#source-catalog').replaceChildren(...sourceCatalog.map(source => {
+    const card = node('article', undefined, 'panel'); card.append(node('h3', source.employer), node('p', source.note, 'hint'));
+    const link = node('a', 'Official careers / public board ↗', 'source-link'); link.href = source.careers_url; link.target = '_blank'; link.rel = 'noopener noreferrer'; card.append(link);
+    card.append(button('Add this employer', () => { const added = addStarterSource(source); notify(added ? source.employer + ' added to this form. Save and find jobs to use it.' : 'This employer is already selected, or the feed limit has been reached.'); })); return card;
+  }));
+}
+
 function renderDiscoveryConfig(config) {
   const form = $('#discovery-form');
   for (const field of ['enabled', 'scheduled', 'strict_locations']) form.elements[field].checked = config[field];
   for (const field of ['terms', 'locations']) form.elements[field].value = config[field].join('\n');
   form.elements.interval_hours.value = config.interval_hours;
   form.elements.remotive.checked = config.sources.some(s => s.provider === 'remotive' && s.enabled);
-  $('#employer-feeds').replaceChildren(); config.sources.filter(s => s.provider === 'greenhouse').forEach(addEmployerFeed);
+  $('#employer-feeds').replaceChildren(); config.sources.filter(s => s.provider !== 'remotive').forEach(addEmployerFeed);
 }
 async function loadDiscovery(renderConfig = false) {
   const data = await api('/api/discovery');
+  sourceCatalog = data.catalog || []; renderSourceCatalog();
   if (renderConfig) renderDiscoveryConfig(data.config);
   $('#discovery-status').textContent = data.running ? 'Searching public job feeds… Results will appear automatically.' : data.config.enabled ? 'Discovery enabled. New searches respect the next-check times below.' : 'Discovery is off. Save and find jobs to start.';
   $('#feed-status').replaceChildren(...data.config.sources.map(source => {
     const key = source.provider + ':' + source.board; const status = data.sources[key] || {};
-    const el = node('article', undefined, 'panel'); el.append(node('h3', source.provider === 'remotive' ? 'Remotive · remote jobs' : source.employer + ' · Greenhouse'));
+    const el = node('article', undefined, 'panel'); el.append(node('h3', source.provider === 'remotive' ? 'Remotive · remote jobs' : source.employer + ' · ' + (source.provider === 'lever' ? 'Lever' : 'Greenhouse')));
     el.append(node('p', source.enabled ? 'Feed enabled' : 'Feed disabled', 'hint'));
     el.append(node('p', 'Last successful check: ' + (status.last_success ? new Date(status.last_success).toLocaleString() : 'Not yet checked'), 'hint'));
     if (status.next_due) el.append(node('p', 'Next allowed check: ' + new Date(status.next_due).toLocaleString(), 'hint'));
@@ -185,7 +205,7 @@ async function saveDiscovery(event) {
     const form = event.target; const run = event.submitter?.dataset.search === 'yes';
     const sources = [{provider: 'remotive', board: '', employer: 'Remotive', enabled: form.elements.remotive.checked}];
     for (const row of document.querySelectorAll('.feed-row')) {
-      const inputs = row.querySelectorAll('input'); sources.push({provider: 'greenhouse', employer: inputs[0].value, board: inputs[1].value, enabled: inputs[2].checked});
+      const inputs = row.querySelectorAll('input'); sources.push({provider: row.querySelector('select').value, employer: inputs[0].value, board: inputs[1].value, enabled: inputs[2].checked});
     }
     const config = {enabled: run || form.elements.enabled.checked, scheduled: form.elements.scheduled.checked, strict_locations: form.elements.strict_locations.checked, interval_hours: Number(form.elements.interval_hours.value), terms: split(form.elements.terms.value), locations: split(form.elements.locations.value), sources};
     await api('/api/discovery/settings', config);

@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .screening import norm
+from .matching import contains_phrase, title_matches
 from .store import canonical_url, validate_job
 
 DEFAULT_TERMS = ['IT support', 'help desk', 'technician', 'software', 'electronics',
@@ -20,6 +21,18 @@ DEFAULT_CONFIG = {'enabled': False, 'scheduled': True, 'interval_hours': 24,
                   'sources': [{'provider': 'remotive', 'board': '', 'employer': 'Remotive', 'enabled': True}]}
 MAX_BYTES = 8_000_000
 MAX_ROWS = 1000
+# Public boards checked against employer careers/hosted boards, 2026-12-23.
+# Opt-in starters: never silently added to an existing user's configuration.
+STARTER_SOURCES = [
+    {'provider': 'greenhouse', 'board': 'lgelectronics', 'employer': 'LG Electronics',
+     'careers_url': 'https://job-boards.greenhouse.io/lgelectronics',
+     'note': 'Electronics, manufacturing, and field-service roles; locations vary.',
+     'reviewed': '2026-12-23'},
+    {'provider': 'lever', 'board': 'anybotics', 'employer': 'ANYbotics',
+     'careers_url': 'https://www.anybotics.com/about-us/careers/',
+     'note': 'Robotics and field-engineering roles, including international locations. Review travel and location restrictions.',
+     'reviewed': '2026-12-23'},
+]
 
 
 def validate_config(raw):
@@ -46,13 +59,15 @@ def validate_config(raw):
     for source in sources:
         if not isinstance(source, dict):
             raise ValueError('Each source must be an object.')
-        provider = choice(source.get('provider'), ('remotive', 'greenhouse'))
-        board = text(source.get('board', ''), 80).lower()
+        provider = choice(source.get('provider'), ('remotive', 'greenhouse', 'lever'))
+        board = text(source.get('board', ''), 80)
+        if provider != 'lever':
+            board = board.lower()
         employer = text(source.get('employer', ''), 200)
         if provider == 'remotive':
             board, employer = '', 'Remotive'
-        elif not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,79}', board) or not employer:
-            raise ValueError('Greenhouse sources need an employer name and the board token from its official careers link.')
+        elif not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,79}', board) or not employer:
+            raise ValueError('Employer sources need a name and the board token from their official Greenhouse or Lever careers link.')
         source = {'provider': provider, 'board': board, 'employer': employer,
                   'enabled': boolean(source.get('enabled', True))}
         key = source_key(source)
@@ -74,6 +89,8 @@ def feed_url(source):
     source = validate_config({'sources': [source]})['sources'][0]
     if source['provider'] == 'remotive':
         return 'https://remotive.com/api/remote-jobs?limit=200'
+    if source['provider'] == 'lever':
+        return f"https://api.lever.co/v0/postings/{source['board']}?mode=json&limit=500"
     return f"https://boards-api.greenhouse.io/v1/boards/{source['board']}/jobs?content=true"
 
 
@@ -84,7 +101,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 def fetch_json(source):
     request = Request(feed_url(source), headers={
-        'User-Agent': 'JobApplicationAgent/0.2 (local personal job discovery)',
+        'User-Agent': 'JobApplicationAgent/0.3 (local personal job discovery)',
         'Accept': 'application/json', 'Accept-Encoding': 'identity'})
     try:
         with build_opener(NoRedirect()).open(request, timeout=12) as response:
@@ -166,9 +183,14 @@ def safe_listing_url(value):
 
 
 def parse_feed(source, payload):
-    if not isinstance(payload, dict) or not isinstance(payload.get('jobs'), list):
-        raise ValueError('Unexpected public feed format: expected a jobs list.')
-    rows = payload['jobs']
+    if source['provider'] == 'lever':
+        if not isinstance(payload, list):
+            raise ValueError('Unexpected Lever feed format: expected a postings list.')
+        rows = payload
+    else:
+        if not isinstance(payload, dict) or not isinstance(payload.get('jobs'), list):
+            raise ValueError('Unexpected public feed format: expected a jobs list.')
+        rows = payload['jobs']
     if len(rows) > MAX_ROWS:
         raise ValueError('Feed exceeded the 1,000 listing safety limit; nothing imported.')
     results, invalid = [], 0
@@ -176,7 +198,10 @@ def parse_feed(source, payload):
         try:
             if not isinstance(row, dict):
                 raise ValueError('Invalid listing.')
-            external_id = str(row.get('id', ''))
+            raw_id = row.get('id')
+            if isinstance(raw_id, bool) or not isinstance(raw_id, (str, int)):
+                raise ValueError('Missing provider listing ID.')
+            external_id = str(raw_id).strip()
             if not external_id or len(external_id) > 200:
                 raise ValueError('Missing provider listing ID.')
             if source['provider'] == 'remotive':
@@ -190,6 +215,39 @@ def parse_feed(source, payload):
                 salary = row.get('salary', '') or ''
                 description = plain(row.get('description', ''))
                 source_name = 'Remotive'
+            elif source['provider'] == 'lever':
+                url = safe_listing_url(row.get('hostedUrl', ''))
+                link = urlsplit(url)
+                if link.hostname != 'jobs.lever.co' or link.path.split('/')[1:2] != [source['board']]:
+                    raise ValueError('Lever listing URL does not match the configured employer board.')
+                employer = source['employer']
+                categories = row.get('categories') or {}
+                locations = categories.get('allLocations') or [categories.get('location', '')]
+                if not isinstance(locations, list) or not all(isinstance(value, str) for value in locations):
+                    raise ValueError('Invalid Lever locations.')
+                location = '; '.join(dict.fromkeys(value for value in locations if value))
+                workplace = row.get('workplaceType', '')
+                if location and workplace in ('remote', 'hybrid', 'on-site'):
+                    location = (location + ' · ' if location else '') + workplace
+                parts = [plain(row.get('description') or row.get('descriptionPlain', ''))]
+                lever_mandatory, lever_preferred = requirements(parts[0])
+                for section in row.get('lists') or []:
+                    if not isinstance(section, dict):
+                        raise ValueError('Invalid Lever requirement section.')
+                    heading, content = plain(section.get('text', '')), plain(section.get('content', ''))
+                    parts.extend([heading, content])
+                    required, preferred_section = requirements(heading + '\n' + content)
+                    lever_mandatory.extend(required)
+                    lever_preferred.extend(preferred_section)
+                parts.append(plain(row.get('additional') or row.get('additionalPlain', '')))
+                salary = plain(row.get('salaryDescription') or row.get('salaryDescriptionPlain', ''))[:1000]
+                salary_range = row.get('salaryRange')
+                if not salary and isinstance(salary_range, dict):
+                    minimum, maximum = salary_range.get('min'), salary_range.get('max')
+                    if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (minimum, maximum)):
+                        salary = f"{salary_range.get('currency', '')} {minimum:g}–{maximum:g} / {salary_range.get('interval', 'period unspecified')}".strip()
+                description = '\n'.join(part for part in parts if part)[:50000]
+                source_name = 'Lever · ' + source['employer']
             else:
                 url = safe_listing_url(row.get('absolute_url', ''))
                 employer = source['employer']
@@ -198,7 +256,9 @@ def parse_feed(source, payload):
                 description = plain(row.get('content', ''))
                 source_name = 'Greenhouse · ' + source['employer']
             mandatory, preferred = requirements(description)
-            job = validate_job({'employer': employer, 'title': row.get('title', ''),
+            if source['provider'] == 'lever':
+                mandatory, preferred = lever_mandatory, lever_preferred
+            job = validate_job({'employer': employer, 'title': row.get('text', '') if source['provider'] == 'lever' else row.get('title', ''),
                 'url': url, 'source': source_name, 'location': location, 'salary': salary,
                 'description': description, 'mandatory': mandatory, 'preferred': preferred,
                 'requisition_id': str(row.get('requisition_id') or '') if source['provider'] == 'greenhouse' else '',
@@ -211,11 +271,15 @@ def parse_feed(source, payload):
 
 def relevance(job, profile, config):
     title, description = norm(job['title']), norm(job['description'])
-    matched = [term for term in config['terms'] if norm(term) in title]
+    matches = title_matches(title, config['terms'])
+    matched = [item['interest'] for item in matches]
     if not matched:
         return None
     score = 10 + min(len(matched), 5)
     reasons = ['Title matches your job interests: ' + ', '.join(matched)]
+    expansions = [item['interest'] + ' → ' + item['matched'] for item in matches if item['expanded']]
+    if expansions:
+        reasons.append('Related title wording: ' + '; '.join(expansions) + '. Search suggestion only, not a verified qualification.')
     locations = config['locations'] or profile.get('locations', [])
     matches_location = any(norm(value) in norm(job['location']) for value in locations)
     if matches_location:
@@ -227,11 +291,11 @@ def relevance(job, profile, config):
             return None
     else:
         reasons.append('No location preferences saved; location needs review.')
-    supported = [f['value'] for f in profile.get('facts', []) if f.get('verified') and norm(f['value']) in description]
+    supported = [f['value'] for f in profile.get('facts', []) if f.get('verified') and contains_phrase(description, f['value'])]
     if supported:
         score += min(len(supported), 5)
         reasons.append('Description mentions verified profile facts: ' + ', '.join(supported[:5]) + '. This is not proof of meeting full requirements.')
-    if re.search(r'\b(senior|staff|principal|director|lead|manager)\b', title):
+    if re.search(r'\b(senior|sr|staff|principal|director|lead|manager)\b', title):
         score -= 8
         reasons.append('Title suggests a more experienced role; retained for stretch review.')
     if re.search(r'\b(junior|trainee|apprentice|entry.level)\b', title):
@@ -252,6 +316,7 @@ class DiscoveryService:
     def state(self):
         state = self.store.discovery_state()
         state['running'] = self.lock.locked()
+        state['catalog'] = STARTER_SOURCES
         return state
 
     def start(self):
@@ -318,7 +383,7 @@ class DiscoveryService:
             try:
                 payload = self.fetcher(source)
                 rows, counts['invalid'] = parse_feed(source, payload)
-                if payload['jobs'] and not rows:
+                if counts['invalid'] and not rows:
                     raise ValueError('Feed contained no valid readable listings. Nothing imported.')
                 candidates = []
                 for external_id, job in rows:

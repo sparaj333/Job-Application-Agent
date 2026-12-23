@@ -291,5 +291,112 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
 
 
+class LeverFeedTests(unittest.TestCase):
+    def setUp(self):
+        self.source = {'provider': 'lever', 'board': 'synthetic', 'employer': 'Synthetic Robotics', 'enabled': True}
+        self.row = {'id': 'post-123', 'text': 'Desktop Support Technician',
+                    'hostedUrl': 'https://jobs.lever.co/synthetic/post-123',
+                    'applyUrl': 'https://jobs.lever.co/synthetic/post-123/apply',
+                    'categories': {'location': 'California', 'allLocations': ['California', 'California', 'Nevada']},
+                    'workplaceType': 'hybrid', 'description': '<p>Maintain computers.</p>',
+                    'lists': [{'text': 'Requirements', 'content': '<li>Python</li>'},
+                              {'text': 'Preferred qualifications', 'content': '<li>SQL</li>'}],
+                    'salaryRange': {'currency': 'USD', 'interval': 'per-hour', 'min': 25, 'max': 30},
+                    'additional': '<p>Training provided.</p>'}
+
+    def test_lever_uses_only_fixed_public_get_endpoint(self):
+        self.assertEqual(feed_url(self.source), 'https://api.lever.co/v0/postings/synthetic?mode=json&limit=500')
+        self.assertNotIn('apply', feed_url(self.source))
+        for board in ('../../etc', 'example?key=secret', 'http://localhost', 'x#fragment'):
+            with self.assertRaises(ValueError):
+                feed_url({**self.source, 'board': board})
+
+    def test_parse_lever_details_salary_and_list_sections(self):
+        rows, invalid = parse_feed(self.source, [self.row])
+        self.assertEqual(invalid, 0)
+        external_id, job = rows[0]
+        self.assertEqual(external_id, 'post-123')
+        self.assertEqual(job['title'], 'Desktop Support Technician')
+        self.assertEqual(job['location'], 'California; Nevada · hybrid')
+        self.assertEqual(job['salary'], 'USD 25–30 / per-hour')
+        self.assertEqual(job['url'], self.row['hostedUrl'])
+        self.assertNotEqual(job['url'], self.row['applyUrl'])
+        self.assertEqual(job['mandatory'], ['Python'])
+        self.assertEqual(job['preferred'], ['SQL'])
+        self.assertIn('Training provided.', job['description'])
+        self.assertFalse(job['requirements_reviewed'])
+        self.assertEqual(job['export_review'], 'unknown')
+
+    def test_lever_sections_do_not_turn_benefits_or_closing_text_into_requirements(self):
+        row = {**self.row, 'lists': [
+            {'text': 'Requirements', 'content': '<li>Python</li>'},
+            {'text': 'Equipment provided', 'content': '<li>Company laptop</li>'},
+            {'text': 'Preferred qualifications', 'content': '<li>SQL</li>'},
+            {'text': 'Benefits', 'content': '<li>Paid training</li>'}]}
+        rows, _ = parse_feed(self.source, [row])
+        self.assertEqual(rows[0][1]['mandatory'], ['Python'])
+        self.assertEqual(rows[0][1]['preferred'], ['SQL'])
+        self.assertIn('Company laptop', rows[0][1]['description'])
+
+    def test_lever_missing_salary_and_location_are_not_invented(self):
+        row = {**self.row, 'categories': {}, 'workplaceType': 'remote', 'salaryRange': None}
+        rows, invalid = parse_feed(self.source, [row])
+        self.assertEqual(invalid, 0)
+        self.assertEqual(rows[0][1]['salary'], '')
+        self.assertEqual(rows[0][1]['location'], '')
+
+    def test_lever_rejects_wrong_format_board_links_and_invalid_ids(self):
+        with self.assertRaises(ValueError):
+            parse_feed(self.source, {'jobs': []})
+        for updates in ({'hostedUrl': 'https://evil.example/job'},
+                        {'hostedUrl': 'https://jobs.lever.co/other/post-123'}, {'id': None}, {'id': True}):
+            rows, invalid = parse_feed(self.source, [{**self.row, **updates}])
+            self.assertEqual((rows, invalid), ([], 1))
+
+    def test_config_roundtrip_keeps_lever_and_preserves_v2_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(Path(directory) / 'private')
+            value = config(sources=[self.source])
+            self.assertEqual(store.save_discovery_config(value)['sources'][0]['provider'], 'lever')
+            self.assertEqual(Store(store.directory).discovery_config()['sources'][0], self.source)
+            with store.connect() as db:
+                self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
+
+    def test_lever_import_and_repeat_do_not_overwrite_manual_reviews(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(Path(directory) / 'private')
+            store.save_discovery_config(config(sources=[self.source], terms=['IT support']))
+            fetcher = Mock(return_value=[self.row])
+            service = DiscoveryService(store, fetcher)
+            self.assertEqual(service.run_once()['added'], 1)
+            job = store.jobs()[0]
+            self.assertIn('IT support → desktop support', ' '.join(job['discovery']['relevance']['reasons']))
+            store.transition(job['id'], {'status': 'awaiting_review', 'note': 'Synthetic review'})
+            with store.connect() as db:
+                db.execute("UPDATE discovery_sources SET next_due='2000-01-01T00:00:00+00:00'")
+            self.assertEqual(service.run_once()['duplicates'], 1)
+            self.assertEqual(store.jobs()[0]['reviews'][0]['note'], 'Synthetic review')
+
+    def test_empty_lever_feed_is_success_not_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(Path(directory) / 'private')
+            store.save_discovery_config(config(sources=[self.source]))
+            self.assertEqual(DiscoveryService(store, Mock(return_value=[])).run_once()['failed'], 0)
+            self.assertEqual(store.discovery_state()['runs'][0]['status'], 'completed')
+
+    def test_catalog_is_opt_in_and_contains_only_supported_public_boards(self):
+        from jobagent.discovery import STARTER_SOURCES
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(Path(directory) / 'private')
+            service = DiscoveryService(store, Mock())
+            self.assertEqual(len(service.state()['catalog']), 2)
+            self.assertEqual(len(store.discovery_config()['sources']), 1)
+            self.assertFalse(store.discovery_config()['enabled'])
+            for entry in STARTER_SOURCES:
+                source = {key: entry[key] for key in ('provider', 'board', 'employer')}
+                self.assertTrue(feed_url(source).startswith('https://'))
+                self.assertTrue(entry['careers_url'].startswith('https://'))
+
+
 if __name__ == '__main__':
     unittest.main()

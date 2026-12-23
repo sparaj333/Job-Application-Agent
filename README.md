@@ -2,7 +2,7 @@
 
 A local Python + SQLite application for finding and managing realistic job opportunities. **Phase 1 and the first automatic-discovery increment are implemented.** It uses no third-party Python dependencies. Optional, read-only public feeds find listings and fill their details automatically; qualification matching happens locally. Applications and employer messages remain disabled.
 
-Open **Find jobs → Save and find jobs** to start. The first sources are Remotive's public remote-job feed and official employer Greenhouse boards configured once. Scheduled checks run while the laptop and app are on. See [automatic discovery](docs/DISCOVERY.md) for setup, coverage, source terms, and limitations. Authorized email, generated application documents, and submission assistance remain planned in [PLAN.md](PLAN.md).
+Open **Find jobs → Save and find jobs** to start. Sources include Remotive's public remote-job feed and official employer Greenhouse/Lever boards. Use **Add starter employers** to add LG Electronics and ANYbotics without looking up tokens, then **Save and find jobs**. Scheduled checks run while the laptop and app are on. See [automatic discovery](docs/DISCOVERY.md) for setup, coverage, source terms, and limitations. Authorized email, generated application documents, and submission assistance remain planned in [PLAN.md](PLAN.md).
 
 ## Project documentation
 
@@ -50,7 +50,7 @@ See [GitHub and Dell setup](docs/GITHUB_SETUP.md) to publish the source, run it 
 
 ## Sources
 
-Automatic discovery supports Remotive's public remote feed and configured employer Greenhouse Job Boards. See [provider details and request limits](docs/DISCOVERY.md). The app sends only fixed public GET requests; no applicant details are sent. Discovery is disabled until you enable it in the dashboard.
+Automatic discovery supports Remotive's public remote feed and configured employer Greenhouse and Lever Job Boards. Starter employer feeds are opt-in; no new employers are silently enabled on existing installations. See [provider details and request limits](docs/DISCOVERY.md). The app sends only fixed public GET requests; no applicant details are sent. Discovery is disabled until you enable it in the dashboard.
 
 Manual intake also supports Indeed, LinkedIn, Handshake, Gmail, Keysight, Sonoma County Job Link, CalJOBS, and other sources. These source labels do not imply automated integrations. Always use each source's permitted workflow. This increment does not access job-board accounts, read email, scrape arbitrary pages, bypass access controls, or automatically establish that missing jobs are closed.
 
@@ -82,6 +82,7 @@ HTTP workflow tests run both through in-memory HTTP requests and a real ephemera
 
 ## Layout
 
+- `jobagent/matching.py`: boundary-aware technical title vocabulary for suggestions; does not verify qualifications.
 - `jobagent/discovery.py`: read-only feed adapters, local relevance suggestions, and background scheduling.
 - `jobagent/screening.py`: deterministic, explainable qualification/eligibility triage.
 - `jobagent/store.py`: validation, versioned schema, atomic persistence/audit, duplicates, tracking, reports.

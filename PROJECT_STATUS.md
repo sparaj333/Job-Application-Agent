@@ -6,7 +6,7 @@ Last reviewed: **2026-12-23**. This is a description of the inspected code, not 
 
 Job-Application-Agent is a personal job-search management application for one local user. It is intended to reduce work involved in finding realistic technical opportunities, comparing requirements with verified applicant facts, preparing truthful applications, and tracking progress.
 
-**The current implementation includes Phase 1 and the first automatic job-discovery increment.** It provides a Python/SQLite backend and a browser dashboard. Opt-in public feeds fill listing details automatically and produce locally ranked suggestions. It does not use an AI model, search every job board/employer, read Gmail, generate resumes, submit applications, or communicate with employers. See [the discovery guide](docs/DISCOVERY.md).
+**The current implementation includes Phase 1 and two automatic job-discovery increments.** It provides a Python/SQLite backend and a browser dashboard. Opt-in public feeds fill listing details automatically and produce locally ranked suggestions. It does not use an AI model, search every job board/employer, read Gmail, generate resumes, submit applications, or communicate with employers. See [the discovery guide](docs/DISCOVERY.md).
 
 The source repository is intended to be **public** at <https://github.com/sparaj333/Job-Application-Agent>. The owner reported seeing the initial uploaded files. The developer environment could inspect the local upload checkout, but could not independently query GitHub because terminal network access was unavailable. Public source does not make the local database or dashboard public.
 
@@ -18,9 +18,9 @@ The main use case is an older Ubuntu laptop with approximately 6 GB RAM. Keep th
 | --- | --- | --- |
 | Applicant profile | Editable facts, verification markers, evidence, locations, private authorization information | Document-backed fact extraction, richer preferences, evidence versioning |
 | Intake | Automatic public-feed intake plus manual URLs/details | Expanded employer coverage and email intake |
-| Sources | Remotive public feed and configured Greenhouse employer boards; manual labels for other sources | Indeed/LinkedIn/Handshake/Keysight/CalJOBS/Job Link integrations and authorized email |
+| Sources | Remotive, configured Greenhouse/Lever boards, and opt-in starter employer cards; manual labels for other sources | Indeed/LinkedIn/Handshake/Keysight/CalJOBS/Job Link integrations and authorized email |
 | Qualification matching | Exact normalized verified claims; separate mandatory/preferred lists; explanations | Reviewed semantic matching and richer education/experience comparisons |
-| Prioritization | Job-interest title matching, location/profile-fact suggestion reasons, lower scores for senior titles, ordering by screening/target field and relevance | Semantic matching, structured pay, commute, and richer training ranking |
+| Prioritization | Boundary-aware title phrases and related technical roles, location/profile-fact suggestion reasons, lower scores for senior titles, ordering by screening/target field and relevance | Semantic matching, structured pay, commute, and richer training ranking |
 | Eligibility | Private user-attested work authorization and explicit listing-specific review | Qualified human review remains necessary; no legal determination |
 | Classification | Strong match, reasonable stretch, eligibility confirmation required, incompatible | Better handling of ambiguity without automatic rejection |
 | Review queue | Awaiting review and approval for preparation, with notes/history | Review of actual generated application documents and answers |
@@ -33,7 +33,7 @@ The main use case is an older Ubuntu laptop with approximately 6 GB RAM. Keep th
 
 ## Automatic job-finding workflow
 
-Open **Find jobs**, review job interests and location preferences, choose public sources, and select **Save and find jobs**. Remotive supplies up to 200 recent remote listings; Greenhouse sources require one-time employer board setup. Listing details are filled automatically and appear under Opportunities with source links and local suggestion explanations. You do not need to paste each job URL. The manual form remains optional.
+Open **Find jobs**, review job interests and location preferences, choose public sources, and select **Save and find jobs**. Remotive supplies up to 200 recent remote listings. Greenhouse and global Lever sources support employer boards; use **Add starter employers** to select LG Electronics and ANYbotics without finding tokens. Other employers still need one-time board setup. Lever reads up to 500 public postings per configured board without pagination. Listing details are filled automatically and appear under Opportunities with source links and local suggestion explanations. You do not need to paste each job URL. The manual form remains optional.
 
 Discovery starts disabled for existing and new databases. The search action explicitly enables public reading and the selected schedule. Requests are GET-only to fixed provider endpoints and contain no profile information. Matching happens locally. Checks default to every 24 hours and respect a persisted minimum of six hours per source, including manual runs and failures. Scheduling works only while the app/laptop is on; overdue checks can run after restart. Uncheck discovery and save to stop future imports.
 
@@ -89,12 +89,14 @@ jobagent/screening.py - deterministic classification and explanations
 | `jobagent/__main__.py` | Supports `python3 -m jobagent` |
 | `jobagent/server.py` | Loopback server, fixed routes/assets, browser session and request protection |
 | `jobagent/store.py` | Input validation, schema initialization, transactions, duplicate checks, tracking, reports |
+| `jobagent/matching.py` | Small, explainable title-expansion vocabulary for suggestions, separate from qualification screening |
 | `jobagent/discovery.py` | Public GET adapters, HTML-to-text extraction, local suggestion scoring, background worker/scheduler |
 | `jobagent/screening.py` | Verified-evidence comparison, review questions, classification, expiry |
 | `jobagent/static/index.html` | Dashboard markup and forms |
 | `jobagent/static/app.js` | Profile/job editing, filtering, review decisions, report and audit views |
 | `jobagent/static/style.css` | Responsive dashboard styling |
 | `tests/test_agent.py` | Screening, persistence, validation, audit, HTTP protection/workflow checks |
+| `tests/test_matching.py` | Related title, boundary, symbol, and qualification-noninference regression tests |
 | `tests/test_discovery.py` | Mock feed/transport, import, interval, scheduler, migration, and failure tests |
 | `tests/test_diagnostics.py` | Transcript retention, exit/error handling, private permissions |
 | `package_source.py` | Explicit publication allowlist; creates a clean upload folder and ZIP |
@@ -150,7 +152,7 @@ API reads require the local browser session. Mutations also require the expected
 6. With no open questions, missing mandatory evidence, no mandatory list, or a location preference mismatch leads to a reasonable stretch. A strong match requires the remaining conditions to be satisfied. A strong match is not a guarantee of qualification, availability, or hiring.
 7. Expiration is tracked separately from match classification. A deadline is inclusive through the local date; a passed date or explicit closure marks the listing expired. Unknown deadlines do not establish that a listing is still open.
 
-The dashboard orders by screening classification/target-field status, then automatic-discovery suggestion score. That score uses title interests, location text, mentions of verified facts, and seniority keywords. This is not semantic ranking and does not reliably establish actual seniority, paid training, commute feasibility, or salary suitability.
+The dashboard orders by screening classification/target-field status, then automatic-discovery suggestion score. That score uses boundary-aware title interests/related-title expansions, location text, mentions of verified facts, and seniority keywords. This is not semantic ranking and does not reliably establish actual seniority, paid training, commute feasibility, or salary suitability.
 
 ### Review and application tracking
 
@@ -162,11 +164,11 @@ Preparation approval does not create documents or authorize submission. To recor
 
 ## Verification evidence
 
-Most recent completed suite run in the development environment: **2026-12-23**, after adding the first automatic-discovery increment. Application tests used temporary storage and mocked provider responses; no real applicant database or live feed was used.
+Most recent completed suite run in the development environment: **2026-12-23**, after adding the Lever/starter-source/title-matching increment. Application tests used temporary storage and mocked provider responses; no real applicant database or live feed was used.
 
 | Check | Result | Limit |
 | --- | --- | --- |
-| Python tests | 65 discovered; 58 passed, 7 explicitly skipped, 0 failures/errors | Seven real localhost HTTP tests could not create sockets in the development sandbox |
+| Python tests | 81 discovered; 74 passed, 7 explicitly skipped, 0 failures/errors | Seven real localhost HTTP tests could not create sockets in the development sandbox |
 | In-memory HTTP workflow | Passed as part of the suite | Exercises request parsing/routes/protections without a real listening socket |
 | Public-feed discovery | Passed synthetic adapter, transport, import, duplicate-preservation, source interval, scheduler, failure, and v1-to-v2 migration tests | Live provider/network/browser checks remain unverified |
 | SQLite, screening, diagnostics | Passed as part of the suite | Synthetic data only; not independent verification of applicant facts |
@@ -180,7 +182,7 @@ A skipped test is not a passed test. Run all tests and complete the local accept
 
 ## Known limitations and outstanding work
 
-- Discovery is limited to Remotive and configured Greenhouse boards. Gmail/email intake, broad job-board search, document generation, and submissions remain absent. Do not present other manual source labels as integrations.
+- Discovery is limited to Remotive and configured Greenhouse/global Lever boards; the starter set has two employer sources. Gmail/email intake, broad job-board search, document generation, and submissions remain absent. Do not present other manual source labels as integrations.
 - Exact qualification matching misses paraphrases, degrees with alternate names, compound requirements, and implicit experience. User review is essential.
 - The authorization form expects a validity date. Screening mentions an evidence-backed exemption, but there is currently no exemption field or implemented way for that wording to clear the date check. This is a known UI/rule inconsistency, not an instruction to invent an expiry date.
 - Duplicate protection is conservative and incomplete: changing employer names, missing/inconsistent requisition IDs, or different representations of the same role can bypass identity matching. Separate reposts without IDs can also be flagged as duplicates. No fuzzy or cross-provider identity resolution exists.
