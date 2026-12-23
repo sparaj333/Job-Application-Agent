@@ -7,6 +7,7 @@ import sqlite3
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from .store import SOURCES, STATUSES, Store
 from .discovery import DiscoveryService
@@ -44,7 +45,7 @@ class Handler(BaseHTTPRequestHandler):
         # Paths, queries, tokens, and private data never go to console logs.
         pass
 
-    def reply(self, status, body, kind='application/json; charset=utf-8', cookie=False):
+    def reply(self, status, body, kind='application/json; charset=utf-8', cookie=False, download=None):
         if not isinstance(body, bytes):
             body = json.dumps(body).encode()
         if status >= 400:
@@ -58,6 +59,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
         self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+        if download:
+            self.send_header('Content-Disposition', 'attachment; filename="' + download + '"')
         if cookie:
             self.send_header('Set-Cookie', f'jobagent_session={self.server.session}; HttpOnly; SameSite=Strict; Path=/')
         self.end_headers()
@@ -111,6 +114,28 @@ class Handler(BaseHTTPRequestHandler):
             watcher = getattr(self.server, 'email', None)
             state['running'] = bool(watcher and watcher.lock.locked())
             self.reply(200, state)
+        elif self.path == '/api/packages':
+            self.server.store.record_access(self.path)
+            self.reply(200, self.server.store.package_queue())
+        elif self.path.startswith('/api/packages/'):
+            try:
+                parsed = urlsplit(self.path)
+                parts = parsed.path.strip('/').split('/')
+                if len(parts) == 3:
+                    self.server.store.record_access('/api/packages/detail')
+                    self.reply(200, self.server.store.package(int(parts[2])))
+                elif len(parts) == 4 and parts[3] == 'download':
+                    kind = parse_qs(parsed.query).get('kind', [''])[0]
+                    content, filename = self.server.store.export_package(int(parts[2]), kind)
+                    self.reply(200, content.encode('utf-8'), 'text/markdown; charset=utf-8', download=filename)
+                else:
+                    self.reply(404, {'error': 'Package route not found.'})
+            except ValueError as exc:
+                self.reply(400, {'error': str(exc)})
+            except LookupError:
+                self.reply(404, {'error': 'Package not found.'})
+            except sqlite3.Error:
+                self.reply(503, {'error': 'Local package storage unavailable.'})
         elif self.path == '/api/report':
             self.server.store.record_access(self.path)
             self.reply(200, self.server.store.report())
@@ -154,15 +179,24 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(404, {'error': 'Email review route not found.'})
                     return
                 result = self.server.store.review_email_event(int(parts[3]), raw)
+            elif self.path.startswith('/api/packages/'):
+                parts = self.path.strip('/').split('/')
+                if len(parts) != 4 or parts[3] not in ('edit', 'approve'):
+                    self.reply(404, {'error': 'Package action not found. Submission remains disabled.'})
+                    return
+                package_id = int(parts[2])
+                result = (self.server.store.edit_package(package_id, raw) if parts[3] == 'edit'
+                          else self.server.store.approve_package(package_id, raw))
             elif self.path == '/api/jobs':
                 result = self.server.store.save_job(raw)
             else:
                 parts = self.path.strip('/').split('/')
-                if len(parts) != 4 or parts[:2] != ['api', 'jobs'] or parts[3] not in ('edit', 'status'):
+                if len(parts) != 4 or parts[:2] != ['api', 'jobs'] or parts[3] not in ('edit', 'status', 'prepare'):
                     self.reply(404, {'error': 'Route not found. Live submission and messaging are disabled.'})
                     return
                 job_id = int(parts[2])
                 result = (self.server.store.save_job(raw, job_id) if parts[3] == 'edit'
+                          else self.server.store.generate_package(job_id, raw) if parts[3] == 'prepare'
                           else self.server.store.transition(job_id, raw))
             self.reply(200, result)
         except (ValueError, TypeError, KeyError, AttributeError, UnicodeError) as exc:

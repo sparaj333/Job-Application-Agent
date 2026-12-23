@@ -46,16 +46,17 @@ function addFact(fact = {}) {
   const value = node('input'); value.placeholder = 'Precise fact'; value.setAttribute('aria-label', 'Applicant fact'); value.value = fact.value || ''; value.maxLength = 2000;
   const evidence = node('input'); evidence.placeholder = 'Evidence or explicit attestation'; evidence.setAttribute('aria-label', 'Fact evidence'); evidence.value = fact.evidence || ''; evidence.maxLength = 2000;
   const label = node('label', undefined, 'check'); const verified = node('input'); verified.type = 'checkbox'; verified.checked = fact.verified === true; label.append(verified, document.createTextNode('Verified'));
-  row.append(category, value, evidence, label, button('Remove', () => row.remove())); $('#facts').append(row);
+  const shareLabel = node('label', undefined, 'check'); const share = node('input'); share.type = 'checkbox'; share.checked = fact.shareable === true; share.disabled = !verified.checked; shareLabel.append(share, document.createTextNode('Use in drafts')); verified.addEventListener('change', () => { share.disabled = !verified.checked; if (!verified.checked) share.checked = false; });
+  row.append(category, value, evidence, label, shareLabel, button('Remove', () => row.remove())); $('#facts').append(row);
 }
 function renderProfile() {
   const form = $('#profile-form');
-  for (const [key, value] of Object.entries(state.profile)) { if (key !== 'facts' && form.elements[key]) form.elements[key].value = Array.isArray(value) ? value.join('\n') : value; }
+  for (const [key, value] of Object.entries(state.profile)) { if (key !== 'facts' && form.elements[key]) { if (form.elements[key].type === 'checkbox') form.elements[key].checked = value === true; else form.elements[key].value = Array.isArray(value) ? value.join('\n') : value; } }
   $('#facts').replaceChildren(); state.profile.facts.forEach(addFact);
 }
 async function saveProfile(event) {
-  event.preventDefault(); const raw = Object.fromEntries(new FormData(event.target)); raw.locations = split(raw.locations);
-  raw.facts = [...document.querySelectorAll('.fact-row')].map(row => { const [category, value, evidence] = row.querySelectorAll('select,input:not([type=checkbox])'); return {category: category.value, value: value.value, evidence: evidence.value, verified: row.querySelector('[type=checkbox]').checked}; });
+  event.preventDefault(); const raw = Object.fromEntries(new FormData(event.target)); raw.locations = split(raw.locations); raw.identity_confirmed = event.target.elements.identity_confirmed.checked;
+  raw.facts = [...document.querySelectorAll('.fact-row')].map(row => { const [category, value, evidence] = row.querySelectorAll('select,input:not([type=checkbox])'); return {category: category.value, value: value.value, evidence: evidence.value, verified: row.querySelectorAll('[type=checkbox]')[0].checked, shareable: row.querySelectorAll('[type=checkbox]')[1].checked}; });
   await api('/api/profile', raw); await refresh(); notify('Profile saved. Any preparation approvals now require a new review.');
 }
 function editJob(job) {
@@ -94,9 +95,11 @@ function showDetail(id) {
   if (job.recruiter) body.append(node('p', 'Recruiter / contact: ' + job.recruiter));
   if (job.submitted_at) body.append(node('p', 'Externally submitted on: ' + job.submitted_at));
   const details = node('details'); details.append(node('summary', 'Full listing text'), node('pre', job.description || 'Not recorded.')); body.append(details);
+  const draftError = node('p', '', 'error'); draftError.setAttribute('role', 'alert');
+  body.append(button('Prepare local application draft', async () => { try { const pkg = await api(`/api/jobs/${id}/prepare`, {}); $('#detail-dialog').close(); await tab('packages'); await showPackage(pkg.id); } catch (error) { draftError.textContent = error.message; } }), draftError);
   body.append(button('Edit listing / follow-up', () => { $('#detail-dialog').close(); editJob(job); }));
   const form = node('form', undefined, 'panel');
-  form.append(node('h3', 'Review and tracking'), node('p', 'Approval authorizes preparation only. Submission, employer messages, and document generation are unavailable.', 'hint'));
+  form.append(node('h3', 'Review and tracking'), node('p', 'Approval authorizes preparation only. Submission and employer messages are disabled. Draft documents have their own revision review queue.', 'hint'));
   const status = node('select'); status.setAttribute('aria-label', 'New application status'); state.statuses.forEach(v => status.append(option(v, v.replaceAll('_', ' ')))); status.value = job.status;
   const note = node('textarea'); note.placeholder = 'Review note / manual submission evidence (private)'; note.setAttribute('aria-label', 'Review note');
   const submitted = node('input'); submitted.type = 'date'; submitted.value = job.submitted_at; const dateLabel = node('label', 'External submission date (for manual records only)'); dateLabel.append(submitted);
@@ -121,6 +124,7 @@ async function audit() { const events = await api('/api/audit'); $('#audit-conte
 async function tab(name) {
   for (const el of document.querySelectorAll('.tab')) el.hidden = el.id !== name;
   for (const el of document.querySelectorAll('nav button')) el.classList.toggle('active', el.dataset.tab === name);
+  if (name === 'packages') await loadPackages(true);
   if (name === 'email') await loadEmail(true);
   if (name === 'discovery') await loadDiscovery(true);
   if (name === 'profile') renderProfile(); if (name === 'report') await report(); if (name === 'audit') await audit();
@@ -137,6 +141,9 @@ async function init() {
   $('#add-starter-feeds').addEventListener('click', () => { const count = sourceCatalog.filter(addStarterSource).length; notify(count + ' starter employer feed(s) added to this form. Save and find jobs to start.'); });
   $('#add-job').addEventListener('click', () => editJob()); $('#job-form').addEventListener('submit', saveJob);
   $('#close-job').addEventListener('click', () => $('#job-dialog').close()); $('#close-detail').addEventListener('click', () => $('#detail-dialog').close());
+  $('#refresh-packages').addEventListener('click', safe(() => loadPackages()));
+  $('#close-package').addEventListener('click', () => $('#package-dialog').close());
+  $('#prepare-form').addEventListener('submit', async event => { event.preventDefault(); $('#prepare-error').textContent = ''; try { const id = Number($('#prepare-job').value); if (!id) throw new Error('Choose an opportunity first.'); const pkg = await api(`/api/jobs/${id}/prepare`, {}); await loadPackages(); await showPackage(pkg.id); } catch (error) { $('#prepare-error').textContent = error.message; } });
   $('#refresh-email').addEventListener('click', safe(() => loadEmail()));
   $('#email-show-reviewed').addEventListener('change', safe(() => loadEmail()));
   $('#import-email-files').addEventListener('click', safe(importEmailFiles));
@@ -149,6 +156,7 @@ async function init() {
     await refresh();
     if (!$('#discovery').hidden) await loadDiscovery();
     if (!$('#email').hidden) await loadEmail();
+    if (!$('#packages').hidden) await loadPackages();
   }), 30000);
 }
 
@@ -304,6 +312,63 @@ function showEmailReview(id) {
     } catch (ex) { error.textContent = ex.message; } finally { save.disabled = false; }
   });
   container.append(form); if (!$('#email-review-dialog').open) $('#email-review-dialog').showModal();
+}
+
+
+async function loadPackages(renderChoices = false) {
+  const queue = await api('/api/packages');
+  if (renderChoices) { const selected = $('#prepare-job').value; $('#prepare-job').replaceChildren(option('', 'Choose a saved job…'), ...state.jobs.map(job => option(String(job.id), `${job.employer} · ${job.title}`))); $('#prepare-job').value = selected; }
+  $('#package-queue').replaceChildren(...(queue.length ? queue.map(pkg => {
+    const card = node('article', undefined, 'card'); card.append(node('span', `Revision ${pkg.revision} · ${pkg.effective_status}`, 'eyebrow'), node('h3', pkg.title), node('p', pkg.employer));
+    if (pkg.problems.length) card.append(node('p', pkg.problems.length + ' review item(s) need attention.', 'hint'));
+    card.append(button('Review exact draft →', safe(() => showPackage(pkg.id)))); return card;
+  }) : [node('div', 'No application drafts yet. Select an opportunity to generate one.', 'empty')]));
+}
+function checkControl(label, checked = false) { const wrapper = node('label', undefined, 'check'); const input = node('input'); input.type = 'checkbox'; input.checked = checked; wrapper.append(input, document.createTextNode(label)); return [wrapper, input]; }
+async function showPackage(id) {
+  const pkg = await api(`/api/packages/${id}`); const body = pkg.body;
+  $('#package-title').textContent = pkg.title + ' · revision ' + pkg.revision;
+  const container = $('#package-content'); container.replaceChildren(node('p', pkg.employer + ' · ' + pkg.effective_status), list(body.notices));
+  if (pkg.problems.length) container.append(list(pkg.problems));
+  const proof = node('details'); proof.append(node('summary', 'Verified source claims and private evidence'), list(body.claims.map(fact => `${fact.id} · ${fact.value} — private evidence: ${fact.evidence}`))); container.append(proof);
+  const editing = node('form', undefined, 'panel');
+  const resumeLabel = node('label', 'Resume draft (Markdown)'); const resume = node('textarea'); resume.rows = 12; resume.maxLength = 50000; resume.value = body.resume; resumeLabel.append(resume);
+  const letterLabel = node('label', 'Cover letter draft (Markdown)'); const letter = node('textarea'); letter.rows = 10; letter.maxLength = 20000; letter.value = body.cover_letter; letterLabel.append(letter);
+  editing.append(node('p', 'Keep every added claim supported by your verified information. Saving creates a new revision and clears approval. Private evidence notes are not included in downloads.', 'hint'), resumeLabel, letterLabel, node('h3', 'Screening questions and answers'));
+  const answerRows = node('div'); editing.append(answerRows);
+  let dirty = false; const unsaved = node('p', '', 'error'); const editError = node('p', '', 'error'); editError.setAttribute('role', 'alert');
+  const approval = node('form', undefined, 'panel'); const approveButton = node('button', 'Approve this revision for local downloads', 'primary'); approveButton.type = 'submit';
+  const downloads = node('div', undefined, 'actions');
+  function changed() { dirty = true; approveButton.disabled = true; downloads.hidden = true; unsaved.textContent = 'Unsaved edits. Save a new revision before approval or download.'; }
+  function addAnswer(value = {}) {
+    const row = node('fieldset'); row.append(node('legend', 'Screening answer'));
+    const [questionLabel, question] = labeledInput('Exact application question', value.question || ''); question.maxLength = 1000;
+    const kindLabel = node('label', 'Question type'); const kind = node('select'); ['qualification', 'eligibility', 'other'].forEach(item => kind.append(option(item))); kind.value = value.kind || 'qualification'; kindLabel.append(kind);
+    const answerLabel = node('label', 'Your verified answer (legal/eligibility answers are never filled automatically)'); const answer = node('textarea'); answer.rows = 3; answer.maxLength = 4000; answer.value = value.answer || ''; answerLabel.append(answer);
+    const refs = node('div'); refs.append(node('p', 'Select verified facts supporting the answer, or add a private attestation below.', 'hint'));
+    const refInputs = body.claims.map(fact => { const [label, checkbox] = checkControl(fact.value.slice(0, 100), (value.fact_refs || []).includes(fact.id)); refs.append(label); return [fact.id, checkbox]; });
+    const evidenceLabel = node('label', 'Private evidence / explicit attestation (excluded from downloads)'); const evidence = node('textarea'); evidence.maxLength = 2000; evidence.value = value.evidence_note || ''; evidenceLabel.append(evidence);
+    const [confirmedLabel, confirmed] = checkControl('I verified this exact answer using the selected facts or evidence.', value.confirmed === true);
+    const [disclosureLabel, disclosure] = checkControl('I explicitly allow this exact eligibility answer in my local answer download.', value.disclosure_approved === true);
+    row.append(questionLabel, kindLabel, answerLabel, refs, evidenceLabel, confirmedLabel, disclosureLabel, button('Remove question', () => { row.remove(); changed(); }));
+    disclosureLabel.hidden = kind.value !== 'eligibility'; kind.addEventListener('change', () => { disclosureLabel.hidden = kind.value !== 'eligibility'; });
+    row.answerValue = () => ({question: question.value, kind: kind.value, answer: answer.value, fact_refs: refInputs.filter(([,input]) => input.checked).map(([key]) => key), evidence_note: evidence.value, confirmed: confirmed.checked, disclosure_approved: disclosure.checked});
+    answerRows.append(row);
+  }
+  body.answers.forEach(addAnswer);
+  editing.append(button('+ Add screening question', () => { addAnswer(); changed(); }), unsaved, editError);
+  const save = node('button', 'Save as a new revision'); save.type = 'submit'; editing.append(save);
+  editing.addEventListener('input', changed); editing.addEventListener('change', changed);
+  editing.addEventListener('submit', async event => { event.preventDefault(); save.disabled = true; try { const result = await api(`/api/packages/${id}/edit`, {revision: pkg.revision, resume: resume.value, cover_letter: letter.value, answers: [...answerRows.children].map(row => row.answerValue())}); await loadPackages(); await showPackage(result.id); } catch (error) { editError.textContent = error.message; } finally { save.disabled = false; } });
+  const [contentLabel, content] = checkControl('I reviewed the exact documents and all claims are supported by verified information.');
+  const [stretchLabel, stretch] = checkControl('I understand and accept the displayed qualification gaps for this stretch opportunity.');
+  const noteLabel = node('label', 'Private approval note'); const note = node('textarea'); note.maxLength = 4000; noteLabel.append(note);
+  const approvalError = node('p', '', 'error'); approvalError.setAttribute('role', 'alert');
+  approval.append(node('h3', 'Review this saved revision'), node('p', 'Approval permits local downloads only. It does not authorize an application submission or employer message.', 'hint'), contentLabel, stretchLabel, noteLabel, approvalError, approveButton);
+  approval.addEventListener('submit', async event => { event.preventDefault(); if (dirty) { approvalError.textContent = 'Save the edits and review the new revision first.'; return; } approveButton.disabled = true; try { await api(`/api/packages/${id}/approve`, {revision: pkg.revision, content_confirmed: content.checked, stretch_confirmed: stretch.checked, note: note.value}); await loadPackages(); await showPackage(id); } catch (error) { approvalError.textContent = error.message; } finally { if (!dirty) approveButton.disabled = false; } });
+  if (pkg.effective_status === 'approved') { for (const [kind, label] of [['resume', 'Download resume'], ['cover_letter', 'Download cover letter'], ['answers', 'Download screening answers']]) { const link = node('a', label); link.href = `/api/packages/${id}/download?kind=${kind}`; downloads.append(link); } }
+  const history = node('details'); history.append(node('summary', 'Revision history')); pkg.history.forEach(rev => history.append(button(`Revision ${rev.revision} · ${rev.status}`, safe(() => showPackage(rev.id)))));
+  container.append(editing, approval, downloads, history); if (!$('#package-dialog').open) $('#package-dialog').showModal();
 }
 
 safe(init)();

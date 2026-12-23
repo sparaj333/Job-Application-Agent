@@ -40,3 +40,6 @@ docs/validation-*.txt
 docs/TROUBLESHOOTING_RECORD.md
 *.mbox
 *.msg
+resume-job-*-revision-*.md
+cover_letter-job-*-revision-*.md
+answers-job-*-revision-*.md

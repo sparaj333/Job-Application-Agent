@@ -288,7 +288,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(len(migrated.audit_events()), before)
         self.assertFalse(migrated.discovery_config()['enabled'])
         with migrated.connect() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 3)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 4)
 
 
 class LeverFeedTests(unittest.TestCase):
@@ -360,7 +360,7 @@ class LeverFeedTests(unittest.TestCase):
             self.assertEqual(store.save_discovery_config(value)['sources'][0]['provider'], 'lever')
             self.assertEqual(Store(store.directory).discovery_config()['sources'][0], self.source)
             with store.connect() as db:
-                self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 3)
+                self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 4)
 
     def test_lever_import_and_repeat_do_not_overwrite_manual_reviews(self):
         with tempfile.TemporaryDirectory() as directory:

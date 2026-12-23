@@ -12,7 +12,7 @@ Use a disposable data directory outside the source tree and synthetic data. Neve
 8. Try adding the same job with tracking query parameters or another source URL. Expect a duplicate warning.
 9. Set a past deadline. Expect expired/closed, blocked preparation approval, and inclusion in the expired report section.
 10. Review deadlines, follow-up dates, audit events, and review history. Restart the server and confirm persisted data. Verify private storage is outside the source tree.
-11. Confirm there is no submit, email-send, email-connect, or document-generation action. Clicking an original listing opens the external site only by user action.
+11. Confirm there is no submit, email-send, or live email-connect action; document generation stays local and review-gated. Clicking an original listing opens the external site only by user action.
 12. Stop the server and remove the disposable directory when done.
 
 Development environment: OS socket creation is blocked. Database, screening, and in-memory HTTP tests can run; real localhost HTTP/browser acceptance remains a laptop check.
@@ -28,3 +28,7 @@ In Find jobs, select **Add starter employers**, verify LG Electronics/ANYbotics 
 ## Local email intake acceptance (schema 3)
 
 Use synthetic messages and disposable data first. In Email inbox, import a small `.eml` job alert. Confirm that no job appears until a reviewed proposal is accepted; retry the same file and confirm no duplicate proposal. Review an interview or confirmation against an explicitly selected job, checking that a missing original submission date blocks an unsupported status update. Verify dismissing keeps the private source/history, attachments/HTML do not run, and no send action exists. Enable a temporary email folder outside Git, add a synthetic `.eml`, check once, then check again to verify caching; originals must remain unchanged. Disable reading and confirm new files stay unread. Follow [EMAIL_INTAKE.md](EMAIL_INTAKE.md).
+
+## Local application draft acceptance (schema 4)
+
+With synthetic profile data, confirm identity/contact and allow specific verified facts for drafts. Generate a package, verify private evidence/unshared facts are absent from documents, and add an unanswered eligibility question. Approval must remain blocked until a verified answer, private evidence, confirmation, and separate text-disclosure consent are saved. Save edits as a new revision; an old tab/revision must not approve/download the new content. Approve the saved exact revision with a note, download Markdown, then edit a profile fact and confirm approval is stale and downloads are blocked. Confirm no submission occurs and an already recorded application cannot generate duplicate packages. See [APPLICATION_DRAFTS.md](APPLICATION_DRAFTS.md).

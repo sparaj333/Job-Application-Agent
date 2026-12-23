@@ -1,11 +1,12 @@
 # Personal job search workspace
 
-A local Python + SQLite application for finding and managing realistic job opportunities. **The local foundation, public-feed discovery, and first local email-intake increment are implemented.** It uses no third-party Python dependencies. Optional, read-only public feeds find listings and fill their details automatically; qualification matching happens locally. Applications and employer messages remain disabled.
+A local Python + SQLite application for finding and managing realistic job opportunities. **The local foundation, public-feed discovery, local email intake, and first application-draft/review increment are implemented.** It uses no third-party Python dependencies. Optional, read-only public feeds find listings and fill their details automatically; qualification matching happens locally. Applications and employer messages remain disabled.
 
-Open **Find jobs → Save and find jobs** to start. Sources include Remotive's public remote-job feed and official employer Greenhouse/Lever boards. Use **Add starter employers** to add LG Electronics and ANYbotics without looking up tokens, then **Save and find jobs**. Scheduled checks run while the laptop and app are on. See [automatic discovery](docs/DISCOVERY.md) for setup, coverage, source terms, and limitations. Selected `.eml` files can now be analyzed under **Email inbox**, with an optional private-folder watcher and explicit proposal review. Direct Gmail synchronization, generated application documents, and submission assistance remain planned in [PLAN.md](PLAN.md).
+Open **Find jobs → Save and find jobs** to start. Sources include Remotive's public remote-job feed and official employer Greenhouse/Lever boards. Use **Add starter employers** to add LG Electronics and ANYbotics without looking up tokens, then **Save and find jobs**. Scheduled checks run while the laptop and app are on. See [automatic discovery](docs/DISCOVERY.md) for setup, coverage, source terms, and limitations. Selected `.eml` files can now be analyzed under **Email inbox**, with an optional private-folder watcher and explicit proposal review. Local resume/cover-letter drafts and reviewed screening answers are available under **Application drafts**. Direct Gmail synchronization, richer document formats, and submission assistance remain planned in [PLAN.md](PLAN.md).
 
 ## Project documentation
 
+- **[Application drafts and approvals](docs/APPLICATION_DRAFTS.md):** verified-fact templates, screening answers, revision history, local Markdown downloads.
 - **[Email intake and review](docs/EMAIL_INTAKE.md):** selected-file import, local folder automation, privacy, and tracking proposals.
 - **[Automatic job discovery](docs/DISCOVERY.md):** how searches work, source setup, scheduling, privacy, and limitations.
 - **[Current status and developer handoff](PROJECT_STATUS.md):** implemented features, architecture, database/API overview, actual test results, known limitations, and next steps.
@@ -14,7 +15,7 @@ Open **Find jobs → Save and find jobs** to start. Sources include Remotive's p
 - **[Laptop acceptance checklist](docs/LOCAL_CHECK.md):** manual checks still needed on the target machine.
 - **[GitHub and second-laptop setup](docs/GITHUB_SETUP.md):** publishing and working across computers.
 
-The source is public; applicant records and diagnostic logs stay outside the repository. The app provides optional automatic public-feed discovery, manual intake, and local tracking. Live mailbox synchronization, document generation, and submissions are future work; local email-file intake is available.
+The source is public; applicant records and diagnostic logs stay outside the repository. The app provides optional automatic public-feed discovery, manual intake, and local tracking. Live mailbox synchronization, PDF/DOCX exports, and submissions are future work; local email-file intake is available.
 
 ## Start
 
@@ -45,7 +46,7 @@ See [GitHub and Dell setup](docs/GITHUB_SETUP.md) to publish the source, run it 
 2. **Find jobs**. Review interests and location preferences, then select **Save and find jobs**. Public feeds fill listing details automatically. Review the imported suggestions under Opportunities. To save a listing yourself, use **Add a job manually** and paste a permitted listing URL and listing text, employer, title, pay, location, requisition ID, deadline, and recruiter information. Separate mandatory and preferred requirements. A saved link is never fetched.
 3. Review the four-way classification and its reasons. Exact verified claims support a requirement; broad wording, missing evidence, and compound requirements require human review. Preferred qualification gaps do not disqualify anyone. Target technical and entry-level fields receive a priority indicator.
 4. Resolve listing-specific eligibility questions using the original listing or an authorized reviewer, then record the private evidence. Work authorization never implies export-control eligibility. Leave unknown legal answers unresolved. **Clear** means you have reviewed the restrictions for this listing, not that the program determined legal status.
-5. Move a job to **awaiting review**, then approve it **for preparation** with a review note. Expired/closed jobs and unresolved eligibility/conflicts cannot be approved. This is a foundation for the later document queue; no resumes or cover letters are generated yet. Profile/listing edits invalidate approvals.
+5. Move a job to **awaiting review**, then approve it **for preparation** with a review note. Expired/closed jobs and unresolved eligibility/conflicts cannot be approved. Generate a local resume/cover letter through **Application drafts**, then review its exact revision separately before downloading. Profile/listing edits invalidate approvals.
 6. If you apply yourself through a permitted platform workflow, record **applied**, the actual submission date, and a private confirmation/evidence note. This does not submit anything. Previously recorded applications cannot return to preparation stages.
 7. Set follow-up dates, review the daily report, and monitor the audit log. Reports are generated on demand; upcoming deadlines cover seven days, and overdue follow-ups remain visible until you edit their date or reach a terminal stage.
 
@@ -83,6 +84,7 @@ HTTP workflow tests run both through in-memory HTTP requests and a real ephemera
 
 ## Layout
 
+- `jobagent/materials.py`: verified/shareable-fact templates, document escaping, screening-answer validation, and content-only export.
 - `jobagent/mail_intake.py`: local MIME parsing, email proposal extraction, and opt-in folder watcher; no mailbox login or sending.
 - `jobagent/matching.py`: boundary-aware technical title vocabulary for suggestions; does not verify qualifications.
 - `jobagent/discovery.py`: read-only feed adapters, local relevance suggestions, and background scheduling.
@@ -93,7 +95,7 @@ HTTP workflow tests run both through in-memory HTTP requests and a real ephemera
 - `tests/test_agent.py`: synthetic unit and HTTP workflow tests.
 - [PLAN.md](PLAN.md): incremental implementation and future integration gates.
 
-The SQLite `user_version` is 3. Additive migrations preserve existing applicant, job, audit, review, and discovery records and add local email settings/proposals. Public discovery and email-folder reading both start disabled on new installations; existing discovery settings are preserved on upgrade. On-disk schema initialization is idempotent; newer schemas are refused. There are no external schema migration dependencies. Dates use the laptop's local timezone; audit timestamps are UTC.
+The SQLite `user_version` is 4. Additive migrations preserve existing applicant, job, audit, review, and discovery records and add local email settings/proposals plus immutable-content application draft revisions. Public discovery and email-folder reading both start disabled on new installations; existing discovery settings are preserved on upgrade. On-disk schema initialization is idempotent; newer schemas are refused. There are no external schema migration dependencies. Dates use the laptop's local timezone; audit timestamps are UTC.
 
 ## Restart after a power outage and keep diagnostic logs
 

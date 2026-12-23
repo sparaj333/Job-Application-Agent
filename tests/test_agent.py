@@ -121,7 +121,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(os.stat(reopened.path).st_mode & 0o777, 0o600)
         self.assertEqual(os.stat(reopened.directory).st_mode & 0o777, 0o700)
         with reopened.connect() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 3)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 4)
 
     def test_private_data_rejected_inside_project(self):
         with self.assertRaisesRegex(ValueError, 'outside'):
@@ -328,6 +328,26 @@ class HTTPTests(unittest.TestCase):
         event = self.store.email_state()['events'][0]
         self.assertEqual(self.request('POST', f"/api/email/events/{event['id']}/review", {'action': 'dismiss'})[0], 200)
         self.assertEqual(self.store.pending_email_count(), 0)
+
+    def test_application_draft_routes_require_review_and_protect_downloads(self):
+        from test_materials import draft_profile
+        self.login()
+        self.assertEqual(self.request('POST', '/api/profile', draft_profile())[0], 200)
+        code, _, body = self.request('POST', '/api/jobs', listing())
+        job = json.loads(body)
+        path = f"/api/jobs/{job['id']}/prepare"
+        self.assertEqual(self.request('POST', path, {}, {'X-CSRF-Token': ''})[0], 403)
+        code, _, body = self.request('POST', path, {})
+        self.assertEqual(code, 200)
+        package = json.loads(body)
+        download = f"/api/packages/{package['id']}/download?kind=resume"
+        self.assertEqual(self.request('GET', download)[0], 400)
+        self.assertEqual(self.request('POST', f"/api/packages/{package['id']}/approve", {'revision': 1, 'content_confirmed': True, 'note': 'Synthetic review'})[0], 200)
+        code, headers, body = self.request('GET', download)
+        self.assertEqual(code, 200)
+        self.assertIn('attachment;', headers['Content-Disposition'])
+        self.assertNotIn(b'PRIVATE', body)
+        self.assertEqual(self.request('GET', '/api/packages')[0], 200)
 
     def test_complete_offline_workflow_and_no_submission(self):
         self.login()

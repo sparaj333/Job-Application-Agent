@@ -1,6 +1,7 @@
 """Validated SQLite persistence with atomic audit records and duplicate protection."""
 import json
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
@@ -59,7 +60,8 @@ def validate_profile(raw):
                'locations': lines(raw.get('locations', [])), 'private_notes': text(raw.get('private_notes', '')),
                'work_authorization': choice(raw.get('work_authorization', 'unknown'), ('yes', 'no', 'unknown')),
                'authorization_expires': day(raw.get('authorization_expires', '')),
-               'authorization_evidence': text(raw.get('authorization_evidence', ''), 2000), 'facts': []}
+               'authorization_evidence': text(raw.get('authorization_evidence', ''), 2000),
+               'identity_confirmed': boolean(raw.get('identity_confirmed', False)), 'facts': []}
     facts = raw.get('facts', [])
     if not isinstance(facts, list) or len(facts) > 200:
         raise ValueError('Expected at most 200 profile facts.')
@@ -68,10 +70,15 @@ def validate_profile(raw):
             raise ValueError('Each fact must be an object.')
         fact = {'category': choice(item.get('category'), ('education', 'skill', 'experience', 'certification', 'other')),
                 'value': text(item.get('value', ''), 2000),
-                'verified': boolean(item.get('verified', False)), 'evidence': text(item.get('evidence', ''), 2000)}
+                'verified': boolean(item.get('verified', False)),
+                'shareable': boolean(item.get('shareable', False)), 'evidence': text(item.get('evidence', ''), 2000)}
         if not fact['value'] or (fact['verified'] and not fact['evidence']):
             raise ValueError('Facts need a value; verified facts also need evidence or an explicit attestation.')
+        if fact['shareable'] and not fact['verified']:
+            raise ValueError('Only verified facts can be allowed in application drafts.')
         profile['facts'].append(fact)
+    if profile['identity_confirmed'] and (not profile['name'] or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', profile['email'])):
+        raise ValueError('Confirm your name and a valid contact email before marking identity details confirmed.')
     if profile['work_authorization'] != 'unknown' and not profile['authorization_evidence']:
         raise ValueError('Authorization answers require private evidence or an explicit attestation.')
     return profile
@@ -110,7 +117,7 @@ class Store:
         self.path.chmod(0o600)
         with self.connect() as db:
             version = db.execute('PRAGMA user_version').fetchone()[0]
-            if version > 3:
+            if version > 4:
                 raise ValueError('Database schema is newer than this application.')
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS profile (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL, updated TEXT NOT NULL);
@@ -170,7 +177,21 @@ class Store:
                 CREATE TABLE IF NOT EXISTS email_file_reads (
                   path TEXT PRIMARY KEY, signature TEXT NOT NULL,
                   message_id INTEGER REFERENCES email_messages(id), checked TEXT NOT NULL);
-                PRAGMA user_version=3;
+                COMMIT;
+            ''')
+            db.executescript('''
+                BEGIN IMMEDIATE;
+                CREATE TABLE IF NOT EXISTS application_packages (
+                  id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id),
+                  revision INTEGER NOT NULL, body TEXT NOT NULL,
+                  profile_stamp TEXT NOT NULL, job_stamp TEXT NOT NULL,
+                  status TEXT NOT NULL DEFAULT 'draft', created TEXT NOT NULL,
+                  approved_at TEXT NOT NULL DEFAULT '', review_note TEXT NOT NULL DEFAULT '',
+                  UNIQUE(job_id,revision));
+                CREATE TRIGGER IF NOT EXISTS package_content_immutable
+                  BEFORE UPDATE OF body,profile_stamp,job_stamp,revision,job_id ON application_packages
+                  BEGIN SELECT RAISE(ABORT, 'Package revisions are immutable'); END;
+                PRAGMA user_version=4;
                 COMMIT;
             ''')
             if not db.execute('SELECT 1 FROM email_settings').fetchone():
@@ -211,6 +232,7 @@ class Store:
             db.execute("UPDATE jobs SET status='awaiting_review',updated=? WHERE status='approved_for_preparation'", (now(),))
             for row in changed:
                 self.audit(db, 'approval_invalidated', 'job', row[0], 'Applicant profile changed.')
+            db.execute("UPDATE application_packages SET status='stale' WHERE status IN ('draft','approved')")
             self.audit(db, 'profile_updated', 'profile', 1, 'Values omitted from audit to limit sensitive copies.')
         return profile
 
@@ -230,6 +252,7 @@ class Store:
                 status = 'awaiting_review' if old['status'] == 'approved_for_preparation' else old['status']
                 db.execute('UPDATE jobs SET body=?,canonical_url=?,identity=?,status=?,updated=? WHERE id=?',
                            (json.dumps(job), job['url'], identity, status, now(), job_id))
+                db.execute("UPDATE application_packages SET status='stale' WHERE job_id=? AND status IN ('draft','approved')", (job_id,))
                 if old['status'] == 'approved_for_preparation':
                     self.audit(db, 'approval_invalidated', 'job', job_id, 'Listing changed.')
             else:
@@ -319,9 +342,10 @@ class Store:
         jobs = self.jobs()
         today = str(date.today())
         active = [j for j in jobs if j['status'] not in ('withdrawn', 'rejected', 'offer')]
+        approved_jobs = {p['job_id'] for p in self.package_queue() if p['effective_status'] == 'approved'}
         return {'date': today, 'pending_email_reviews': self.pending_email_count(), 'discovery_runs': self.discovery_state()['runs'][:10], 'new_opportunities': [j for j in jobs if str(datetime.fromisoformat(j['created']).astimezone().date()) == today],
-                'prepared_applications': [],
-                'preparation_note': 'Document generation starts in Phase 3; preparation approval is not a prepared application.',
+                'prepared_applications': [j for j in jobs if j['id'] in approved_jobs],
+                'preparation_note': 'Counts include only current approved local packages; no application has been sent by this app.',
                 'awaiting_review': [j for j in active if j['status'] == 'awaiting_review'],
                 'approved_for_preparation': [j for j in active if j['status'] == 'approved_for_preparation' and not j['screening']['expired']],
                 'pending_decisions': [j for j in jobs if j['status'] in ('applied', 'interview')],
@@ -530,3 +554,135 @@ class Store:
         with self.connect() as db:
             db.execute('UPDATE email_settings SET last_scan=?,counts=?,last_error=? WHERE id=1', (now(), json.dumps(counts), error))
             self.audit(db, 'email_folder_checked', 'email', 1, json.dumps({'counts': counts, 'error': error}))
+
+    @staticmethod
+    def _package_expect(raw, revision):
+        supplied = raw.get('revision')
+        if isinstance(supplied, bool) or not isinstance(supplied, int) or supplied != revision:
+            raise ValueError('This revision changed. Reload the latest draft before editing or approving.')
+
+    def _package_sources(self, db, job_id):
+        profile = db.execute('SELECT * FROM profile WHERE id=1').fetchone()
+        job = db.execute('SELECT * FROM jobs WHERE id=?', (job_id,)).fetchone()
+        if not job:
+            raise LookupError('Job not found.')
+        return profile, job
+
+    def _package_view(self, db, row, include_body=True):
+        from .materials import answer_problems, job_stamp
+        profile, source = self._package_sources(db, row['job_id'])
+        current = json.loads(profile['body'])
+        job = json.loads(source['body'])
+        body = json.loads(row['body'])
+        latest = db.execute('SELECT MAX(revision) FROM application_packages WHERE job_id=?', (row['job_id'],)).fetchone()[0]
+        fresh = row['profile_stamp'] == profile['updated'] and row['job_stamp'] == job_stamp(job)
+        review = screen(current, job)
+        problems = answer_problems(body)
+        if not fresh:
+            problems.append('Applicant profile or listing changed; regenerate from current sources.')
+        if row['revision'] != latest:
+            problems.append('A newer package revision exists.')
+        if not body['identity_ready']:
+            problems.append('Confirm applicant name/contact in the profile and regenerate.')
+        if review['expired'] or review['classification'] in ('incompatible', 'eligibility confirmation required'):
+            problems.append('Resolve listing expiry, conflicts, and eligibility/qualification confirmation questions.')
+        effective = row['status']
+        if not fresh or (row['status'] == 'approved' and problems):
+            effective = 'stale'
+        result = {key: row[key] for key in ('id','job_id','revision','status','created','approved_at','review_note')}
+        result.update(employer=job['employer'], title=job['title'], url=job['url'],
+                      effective_status=effective, fresh=fresh, latest_revision=latest,
+                      problems=problems, classification=review['classification'])
+        if include_body:
+            result['body'] = body
+            result['history'] = [dict(item) for item in db.execute('SELECT id,revision,status,created,approved_at FROM application_packages WHERE job_id=? ORDER BY revision DESC', (row['job_id'],))]
+        return result
+
+    def package_queue(self):
+        with self.connect() as db:
+            rows = db.execute('SELECT p.* FROM application_packages p WHERE revision=(SELECT MAX(revision) FROM application_packages WHERE job_id=p.job_id) ORDER BY p.id DESC').fetchall()
+            return [self._package_view(db, row, False) for row in rows]
+
+    def package(self, package_id):
+        with self.connect() as db:
+            row = db.execute('SELECT * FROM application_packages WHERE id=?', (package_id,)).fetchone()
+            if not row:
+                raise LookupError('Application package not found.')
+            return self._package_view(db, row)
+
+    def _insert_package(self, db, job_id, body, profile_stamp, listing_stamp):
+        revision = db.execute('SELECT COALESCE(MAX(revision),0)+1 FROM application_packages WHERE job_id=?', (job_id,)).fetchone()[0]
+        db.execute("UPDATE application_packages SET status='superseded' WHERE job_id=? AND status IN ('draft','approved')", (job_id,))
+        package_id = db.execute('INSERT INTO application_packages(job_id,revision,body,profile_stamp,job_stamp,created) VALUES(?,?,?,?,?,?)',
+                               (job_id,revision,json.dumps(body),profile_stamp,listing_stamp,now())).lastrowid
+        self.audit(db, 'package_revision_created', 'package', package_id, 'Content/evidence omitted from audit.')
+        return package_id
+
+    def generate_package(self, job_id, raw):
+        from .materials import generate, job_stamp
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            profile, source = self._package_sources(db, job_id)
+            job = json.loads(source['body'])
+            if source['submitted_at']:
+                raise ValueError('An application is already recorded; review saved history instead of preparing a duplicate.')
+            if screen(json.loads(profile['body']), job)['expired']:
+                raise ValueError('This listing is expired or closed.')
+            body = generate(json.loads(profile['body']), job, raw.get('questions', []))
+            package_id = self._insert_package(db,job_id,body,profile['updated'],job_stamp(job))
+        return self.package(package_id)
+
+    def edit_package(self, package_id, raw):
+        from .materials import edits
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT * FROM application_packages WHERE id=?', (package_id,)).fetchone()
+            if not row:
+                raise LookupError('Application package not found.')
+            self._package_expect(raw, row['revision'])
+            current = self._package_view(db, row)
+            if not current['fresh'] or current['latest_revision'] != row['revision']:
+                raise ValueError('Sources or draft changed. Regenerate or open the latest revision.')
+            body = edits(raw, json.loads(row['body']))
+            new_id = self._insert_package(db,row['job_id'],body,row['profile_stamp'],row['job_stamp'])
+        return self.package(new_id)
+
+    def approve_package(self, package_id, raw):
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT * FROM application_packages WHERE id=?', (package_id,)).fetchone()
+            if not row:
+                raise LookupError('Application package not found.')
+            self._package_expect(raw, row['revision'])
+            current = self._package_view(db, row)
+            if current['effective_status'] not in ('draft','approved') or current['problems']:
+                raise ValueError('Resolve the displayed source, identity, screening, and answer issues before approval.')
+            _, job = self._package_sources(db, row['job_id'])
+            if job['submitted_at']:
+                raise ValueError('An application is already recorded; new preparation approval is blocked.')
+            if current['effective_status'] == 'approved':
+                return current
+            if not boolean(raw.get('content_confirmed', False)):
+                raise ValueError('Confirm that you reviewed the exact documents and every claim is supported.')
+            if current['classification'] == 'reasonable stretch' and not boolean(raw.get('stretch_confirmed', False)):
+                raise ValueError('Explicitly acknowledge the qualification gaps for this stretch opportunity.')
+            note = text(raw.get('note', ''), 4000)
+            if not note:
+                raise ValueError('Approval requires a private review note.')
+            db.execute("UPDATE application_packages SET status='approved',approved_at=?,review_note=? WHERE id=?", (now(),note,package_id))
+            self.audit(db, 'package_approved_for_local_export', 'package', package_id, f"Revision {row['revision']}; no submission authorized.")
+        return self.package(package_id)
+
+    def export_package(self, package_id, kind):
+        from .materials import exported
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT * FROM application_packages WHERE id=?', (package_id,)).fetchone()
+            if not row:
+                raise LookupError('Application package not found.')
+            package = self._package_view(db, row)
+            if package['effective_status'] != 'approved' or package['problems'] or package['revision'] != package['latest_revision']:
+                raise ValueError('Only the current approved package with resolved checks can be downloaded.')
+            content = exported(package['body'], kind)
+            self.audit(db, 'package_downloaded_locally', 'package', package_id, kind)
+            return content, f"{kind}-job-{row['job_id']}-revision-{row['revision']}.md"
