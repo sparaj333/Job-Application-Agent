@@ -1,0 +1,76 @@
+# Copyable development continuation prompt
+
+Copy the block below into a development session that has access to the project checkout. Replace the final line with the specific task you want. The prompt contains project context only; add no private applicant records or credentials.
+
+```text
+Continue development of Job-Application-Agent, a lightweight personal job-search
+management application. The intended public source repository is:
+https://github.com/sparaj333/Job-Application-Agent
+
+Start by inspecting the actual working directory, applicable AGENTS.md files,
+Git status, README.md, PROJECT_STATUS.md, PLAN.md, and docs/LOCAL_CHECK.md.
+Use the checked-out code and current test results as evidence. Documentation
+is a dated snapshot and can become stale. Preserve existing user changes.
+
+Current stage: Phase 1 is implemented using Python standard library + SQLite
+and plain HTML/CSS/JavaScript. There are no third-party Python dependencies.
+The dashboard runs on IPv4 loopback at http://127.0.0.1:8765. Start it with
+python3 start.py. Run checks with python3 start.py --check or
+python3 -m unittest discover -s tests -v.
+
+Implemented: verified applicant facts with evidence, manual job intake,
+explainable exact-evidence screening, four classifications, duplicate and
+expiry checks, preparation-review decisions, manual application tracking,
+on-demand reports, private audit/review history, and diagnostic logs.
+
+Not implemented: automatic job discovery, job-board/API connectors, Gmail
+reading, AI generation, tailored resumes/letters/screening answers, live
+submission, employer messaging, scheduled reports, and database sync.
+Do not treat source labels or preparation approval as those features.
+
+The latest documented suite run had 41 tests: 35 passed and 6 real localhost
+HTTP tests were skipped because the development environment blocked sockets.
+The dashboard was shown loading in an owner-provided screenshot; full browser
+acceptance and native Windows remain unverified. Re-run appropriate checks
+for the actual environment and report exact results, including skips.
+
+Keep the app suitable for an older Ubuntu laptop with about 6 GB RAM.
+Avoid Docker, heavy infrastructure, and unnecessary dependencies.
+Never submit real applications or contact employers during development.
+Preserve explicit approval requirements for future external actions.
+
+Never fabricate applicant qualifications or infer legal screening answers.
+Keep employment authorization separate from export-control status; require
+explicit evidence-backed review of ambiguous eligibility restrictions.
+Do not bypass platform protections or scrape restricted services.
+
+The repository is public. Do not read or publish real applicant information,
+private eligibility notes, passwords, tokens, emails, documents, databases,
+logs, or credential directories. Tests and examples must be synthetic.
+Default applicant storage is outside the checkout at
+~/.local/share/job-agent/ (or XDG_DATA_HOME/--data-dir overrides); diagnostic
+logs are at ~/.local/state/job-agent/logs/. GitHub syncs code, not that data.
+Do not change or reset those records while developing.
+
+Review the known limitations in PROJECT_STATUS.md, especially exact matching,
+manual eligibility conclusions, the missing authorization-expiry exemption
+field, incomplete duplicate resolution, and the local-only security model.
+Make small, reviewable changes; test the changed behavior; update README,
+PROJECT_STATUS.md, and the source packaging allowlist when files change.
+
+Check this session's actual GitHub and terminal capabilities before claiming
+you can commit or push. Account connection, Git authentication, writable
+repository metadata, and network access are distinct. The original development
+folder and an upload checkout may both exist; identify the intended checkout.
+Never force-push, overwrite user work, or claim publication without evidence.
+
+First explain the inspected state and the smallest useful next increment.
+Then complete the requested work within the authorized scope, documenting
+what changed, verification results, remaining limitations, and Git status.
+
+My next task is: [describe the specific improvement here]
+```
+
+## Quick orientation for a human developer
+
+Read [the status document](../PROJECT_STATUS.md) for the complete current-state description, [the README](../README.md) for operation, and [the phase plan](../PLAN.md) for future scope. The first practical goal is to complete laptop HTTP/browser acceptance and address a small Phase 1 issue before adding a live connector.

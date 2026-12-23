@@ -1,6 +1,16 @@
 # Personal job search workspace
 
-A private Python + SQLite application for reducing job-search administration. **Phase 1 is implemented.** It runs locally with no third-party Python dependencies and no outgoing network operations. Email integration, generated application documents, automated discovery, and submission assistance are planned in [PLAN.md](PLAN.md).
+A local Python + SQLite application for reducing job-search administration. **Phase 1 is implemented.** It runs locally with no third-party Python dependencies and no outgoing network operations. Email integration, generated application documents, automated discovery, and submission assistance are planned in [PLAN.md](PLAN.md).
+
+## Project documentation
+
+- **[Current status and developer handoff](PROJECT_STATUS.md):** implemented features, architecture, database/API overview, actual test results, known limitations, and next steps.
+- **[Copyable continuation prompt](docs/HANDOFF_PROMPT.md):** context for another developer or AI session; replace its final line with the next task.
+- **[Implementation roadmap](PLAN.md):** the four development phases and integration boundaries.
+- **[Laptop acceptance checklist](docs/LOCAL_CHECK.md):** manual checks still needed on the target machine.
+- **[GitHub and second-laptop setup](docs/GITHUB_SETUP.md):** publishing and working across computers.
+
+The source is public; applicant records and diagnostic logs stay outside the repository. The app currently provides manual intake and local tracking. Automatic discovery, email integration, document generation, and submissions are future work.
 
 ## Start
 

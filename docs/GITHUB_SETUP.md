@@ -84,6 +84,14 @@ The first run starts with an empty applicant profile and no jobs because the pri
 
 Tell the maintainer whether you want native Windows or Ubuntu through WSL. Ubuntu through WSL uses the Linux commands above. Native Windows startup can use `python start.py` from the downloaded/cloned project with a supported Python installation, but native Windows has not been tested. Its file permissions differ from Linux; current tests include Linux permission checks. Do not treat a successful startup as validation of Windows privacy protections. See [Python's Windows instructions](https://docs.python.org/3/using/windows.html) for installing and launching Python.
 
+## Identify the working checkout after an upload
+
+The first terminal upload in this development session initialized Git inside a generated folder under `dist/github-upload-...`. The original application folder and that upload checkout are separate copies. Editing the original does not automatically update the upload copy, and editing one generated snapshot does not update another.
+
+Before committing, run `pwd`, `git rev-parse --show-toplevel`, and `git status` in the folder you intend to publish. Use the checkout with the correct GitHub remote and preserve existing changes. Copy only reviewed changes into it if development occurred in the original folder. Do not recursively copy `.git`, applicant storage, or logs between the folders.
+
+For future work, a normal clone outside generated `dist/` folders is easier to maintain. Select one main development checkout per laptop and make changes there; use `package_source.py` only for clean exports. A clone or pull from GitHub receives only changes actually pushed to GitHub, not newer local edits.
+
 ## Keep code changes in sync
 
 Before starting new work on a laptop, stop its app and run `git status`. If the working tree is clean, pull the latest source:
