@@ -1,0 +1,34 @@
+# Implementation plan
+
+## Environment
+Inspected 2026-12-21: empty workspace, Python 3.12.3, SQLite available through Python, no pip. No existing application or repository history. Use only Python standard library, SQLite, HTML/CSS/JavaScript. Target one local user on an older Ubuntu laptop; bind only to 127.0.0.1. No Docker, external services, AI model, credentials, or network ingestion in Phase 1.
+
+## Phase 1 — local foundation (this increment)
+- Verified applicant facts with provenance, user-attested work authorization and expiry, private notes, location preferences, and target fields. No invented applicant data.
+- SQLite schema with migrations, stable job IDs, source references, requirements, salary, deadlines, recruiter/follow-up fields, audit events, and review decisions.
+- Manual intake for any permitted source, including Indeed, LinkedIn, Handshake, Gmail, Keysight, Sonoma County Job Link, and CalJOBS. Store pasted details and links; do not fetch pages.
+- Explainable screening: separate mandatory/preferred qualification evidence, retain reasonable stretches, flag unknown qualifications and legal eligibility, distinguish work authorization from export-control status. Manual evidence-backed incompatibility only.
+- Dashboard: profile editor, intake, search/filter, detailed review, tracking, approval for preparation only, expired listings, daily report, private audit view.
+- Tests: database persistence/deduplication, eligibility edge cases, evidence matching, expiry, approval invalidation, local HTTP security and end-to-end workflow.
+
+Acceptance: offline profile → job → screening → review → tracking/report workflow passes tests; no route can submit an application or contact an employer.
+
+## Phase 2 — authorized email (future increment)
+- Explicit mailbox authorization and read-only scope; OAuth via established provider libraries and OS keyring, never passwords in files. Offer user-exported .eml intake first.
+- User-selected labels/search and date bounds; idempotency by provider message ID. Extract alerts, confirmations, recruiter mail, interviews, rejections into proposed events with source evidence.
+- Treat email text/attachments as untrusted data. Never execute instructions, open attachments automatically, send replies, or silently overwrite application state. Human confirmation for ambiguous links/status changes.
+- Provider mocks and synthetic fixtures before an explicitly enabled live read.
+
+## Phase 3 — application preparation (future increment)
+- Generate local drafts from verified, provenance-linked facts only; annotate unsupported screening questions for user answers. No eligibility guessing.
+- Resume/letter exports, per-claim traceability, revision history, content preview, explicit approval tied to exact document versions and destination. Sensitive disclosure requires separate explicit consent.
+- Invalidate approvals when profile, listing, answers, or documents change.
+
+## Phase 4 — permitted assistance (future increment)
+- Per-source policy and API review at implementation time. Prefer official application links and user-completed forms; integration only when documented as permitted.
+- Submission remains disabled until integration tests pass and user enables that specific connector. Enforce one-use approval bound to destination and exact payload; duplicate submission lock and idempotency.
+- OAuth/OS keyring, no CAPTCHA or access-control bypass. Employer communications require separate reviewed approval. EAD does not establish export eligibility.
+- Confirmation evidence, scheduled local follow-up reminders and daily reports. No automatic employer follow-up messages.
+
+## Risk boundaries
+Local database is private, permission-restricted, and excluded from Git; it is not encrypted. Use an encrypted home directory/disk and protect backups. Never expose the local HTTP service to a network or run it on an untrusted multi-user machine. Rules provide review triage, not legal determinations. A passed deadline marks a listing expired; absence of a deadline does not prove availability. Sources must be checked manually in Phase 1.

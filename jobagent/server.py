@@ -1,0 +1,164 @@
+"""Loopback-only dashboard. No file serving, fetching, email, or submission routes."""
+import argparse
+import json
+import os
+import secrets
+import sqlite3
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .store import SOURCES, STATUSES, Store
+
+STATIC = Path(__file__).parent / 'static'
+MAX_BODY = 256_000
+
+class LocalServer(ThreadingHTTPServer):
+    daemon_threads = True
+    def __init__(self, port, store):
+        self.store = store
+        self.session = secrets.token_urlsafe(32)
+        self.csrf = secrets.token_urlsafe(32)
+        super().__init__(('127.0.0.1', port), Handler)
+        self.origin = f'http://127.0.0.1:{self.server_port}'
+        self.authority = f'127.0.0.1:{self.server_port}'
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = 'LocalJobAgent'
+    sys_version = ''
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(10)
+
+    def log_message(self, format, *args):
+        # Paths, queries, tokens, and private data never go to console logs.
+        pass
+
+    def reply(self, status, body, kind='application/json; charset=utf-8', cookie=False):
+        if not isinstance(body, bytes):
+            body = json.dumps(body).encode()
+        if status >= 400:
+            print(f'Dashboard request failed: HTTP {status}. Request contents omitted for privacy.', flush=True)
+        self.send_response(status)
+        self.send_header('Content-Type', kind)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
+        self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+        if cookie:
+            self.send_header('Set-Cookie', f'jobagent_session={self.server.session}; HttpOnly; SameSite=Strict; Path=/')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def allowed(self, mutation=False):
+        if self.headers.get('Host') != self.server.authority:
+            self.reply(403, {'error': 'Only the loopback dashboard host is allowed.'})
+            return False
+        if self.headers.get('Sec-Fetch-Site') == 'cross-site':
+            self.reply(403, {'error': 'Cross-site requests are blocked.'})
+            return False
+        if self.path in ('/', '/app.js', '/style.css') and not mutation:
+            return True
+        try:
+            cookies = SimpleCookie(self.headers.get('Cookie', ''))
+            supplied = cookies['jobagent_session'].value if 'jobagent_session' in cookies else ''
+        except Exception:
+            supplied = ''
+        if not secrets.compare_digest(supplied, self.server.session):
+            self.reply(401, {'error': 'Open the local dashboard first.'})
+            return False
+        if mutation and (self.headers.get('Origin') != self.server.origin or
+                         not secrets.compare_digest(self.headers.get('X-CSRF-Token', ''), self.server.csrf)):
+            self.reply(403, {'error': 'Same-origin review token required; reload the dashboard.'})
+            return False
+        return True
+
+    def do_GET(self):
+        if not self.allowed():
+            return
+        assets = {'/': ('index.html', 'text/html; charset=utf-8'),
+                  '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
+                  '/style.css': ('style.css', 'text/css; charset=utf-8')}
+        if self.path in assets:
+            file, kind = assets[self.path]
+            self.reply(200, (STATIC / file).read_bytes(), kind, cookie=self.path == '/')
+            self.server.store.record_access(self.path)
+        elif self.path == '/api/state':
+            self.server.store.record_access(self.path)
+            self.reply(200, {'profile': self.server.store.profile(), 'jobs': self.server.store.jobs(),
+                             'sources': SOURCES, 'statuses': STATUSES, 'csrf': self.server.csrf,
+                             'live_operations': False})
+        elif self.path == '/api/report':
+            self.server.store.record_access(self.path)
+            self.reply(200, self.server.store.report())
+        elif self.path == '/api/audit':
+            self.server.store.record_access(self.path)
+            self.reply(200, self.server.store.audit_events())
+        else:
+            self.reply(404, {'error': 'Route not found.'})
+
+    def do_POST(self):
+        if not self.allowed(mutation=True):
+            self.close_connection = True
+            return
+        try:
+            if self.headers.get('Transfer-Encoding'):
+                raise ValueError('Chunked requests are not supported.')
+            if self.headers.get_content_type() != 'application/json':
+                raise ValueError('Send JSON content.')
+            length = int(self.headers.get('Content-Length', '0'))
+            if not 0 < length <= MAX_BODY:
+                raise ValueError('Request is empty or too large (maximum 256 KB).')
+            raw = json.loads(self.rfile.read(length))
+            if not isinstance(raw, dict):
+                raise ValueError('Expected a JSON object.')
+            if self.path == '/api/profile':
+                result = self.server.store.save_profile(raw)
+            elif self.path == '/api/jobs':
+                result = self.server.store.save_job(raw)
+            else:
+                parts = self.path.strip('/').split('/')
+                if len(parts) != 4 or parts[:2] != ['api', 'jobs'] or parts[3] not in ('edit', 'status'):
+                    self.reply(404, {'error': 'Route not found. Live submission and messaging are disabled.'})
+                    return
+                job_id = int(parts[2])
+                result = (self.server.store.save_job(raw, job_id) if parts[3] == 'edit'
+                          else self.server.store.transition(job_id, raw))
+            self.reply(200, result)
+        except (ValueError, TypeError, KeyError, AttributeError, UnicodeError) as exc:
+            self.server.store.record_access('rejected_input')
+            self.reply(400, {'error': str(exc) if isinstance(exc, ValueError) else 'Invalid input structure.'})
+            self.close_connection = True
+        except LookupError:
+            self.reply(404, {'error': 'Record not found.'})
+        except sqlite3.IntegrityError:
+            self.reply(409, {'error': 'Duplicate or conflicting record; refresh and review the existing job.'})
+        except sqlite3.Error:
+            self.reply(503, {'error': 'Database unavailable; retry after checking local storage.'})
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Private loopback job application workspace (Phase 1).')
+    parser.add_argument('--port', type=int, default=8765)
+    parser.add_argument('--data-dir', default=str(Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share')) / 'job-agent'))
+    args = parser.parse_args()
+    os.umask(0o077)
+    try:
+        store = Store(args.data_dir)
+        server = LocalServer(args.port, store)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    print(f'Local dashboard: {server.origin}\nPrivate data: {store.directory}\nLive operations: disabled. Ctrl+C to stop.', flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+if __name__ == '__main__':
+    main()

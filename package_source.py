@@ -1,0 +1,59 @@
+"""Build a clean source-only folder and ZIP without accessing applicant storage."""
+from pathlib import Path
+import shutil
+import tempfile
+from zipfile import ZIP_DEFLATED, ZipFile
+
+# Add files here only after reviewing them for publication. Do not recursively
+# copy the working directory: it can contain local credentials or diagnostics.
+SOURCE_FILES = (
+    '.gitignore', '.gitattributes', 'README.md', 'PLAN.md', 'start.py',
+    'package_source.py',
+    'jobagent/__init__.py', 'jobagent/__main__.py', 'jobagent/server.py',
+    'jobagent/store.py', 'jobagent/screening.py',
+    'jobagent/static/index.html', 'jobagent/static/app.js',
+    'jobagent/static/style.css',
+    'tests/test_agent.py', 'tests/test_diagnostics.py',
+    'docs/GITHUB_SETUP.md', 'docs/LOCAL_CHECK.md',
+)
+
+
+def build(root=None):
+    root = Path(root or Path(__file__).resolve().parent).resolve()
+    for relative in SOURCE_FILES:
+        source = root / relative
+        if not source.is_file():
+            raise ValueError(f'Required source file is missing: {relative}')
+        if any(part.is_symlink() for part in (source, *source.parents) if part != root and root in part.parents):
+            raise ValueError(f'Symbolic links cannot be packaged: {relative}')
+    output = root / 'dist'
+    if output.is_symlink():
+        raise ValueError('Output directory must not be a symbolic link.')
+    output.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix='github-upload-', dir=output))
+    for relative in SOURCE_FILES:
+        destination = folder / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / relative, destination)
+    archive = output / 'Job-Application-Agent-source.zip'
+    with tempfile.NamedTemporaryFile(dir=output, suffix='.zip', delete=False) as temporary:
+        temporary_path = Path(temporary.name)
+    try:
+        with ZipFile(temporary_path, 'w', ZIP_DEFLATED) as bundle:
+            for relative in SOURCE_FILES:
+                bundle.write(folder / relative, f'Job-Application-Agent/{relative}')
+        with ZipFile(temporary_path) as bundle:
+            if bundle.testzip() is not None:
+                raise ValueError('Source ZIP integrity check failed.')
+        temporary_path.replace(archive)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+    return folder, archive
+
+
+if __name__ == '__main__':
+    folder, archive = build()
+    print(f'Clean upload folder: {folder}')
+    print(f'Source ZIP: {archive}')
+    print(f'{len(SOURCE_FILES)} selected source, test, and documentation files.')
+    print('Applicant storage and logs were not read or copied. Nothing was uploaded.')

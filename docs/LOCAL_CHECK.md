@@ -1,0 +1,18 @@
+# Local acceptance check
+
+Use a disposable data directory outside the source tree and synthetic data. Never use a real application or employer message for this check.
+
+1. Run `python3 -m unittest discover -s tests -v`; confirm no failures and no socket skips on your laptop.
+2. Start `python3 -m jobagent --data-dir /tmp/job-agent-smoke` and open http://127.0.0.1:8765.
+3. Confirm an empty dashboard, functional navigation, readable mobile layout, and no console errors.
+4. Enter a synthetic profile: one verified `Python` skill with an attestation, Santa Rosa location preference, synthetic work authorization attestation and a future validity date.
+5. Add an `https://example.org/jobs/1` listing with full synthetic text, Python mandatory, SQL preferred, a reviewed requirements checkbox, Santa Rosa location, and evidence-backed listing eligibility review. Expect strong match even without SQL.
+6. Edit the job to add C++ as mandatory. Expect reasonable stretch, not incompatible. Set listing eligibility back to unknown; expect eligibility confirmation required.
+7. Resolve the private review, queue it, approve for preparation with a note, then change the profile. Expect the job back in the review queue.
+8. Try adding the same job with tracking query parameters or another source URL. Expect a duplicate warning.
+9. Set a past deadline. Expect expired/closed, blocked preparation approval, and inclusion in the expired report section.
+10. Review deadlines, follow-up dates, audit events, and review history. Restart the server and confirm persisted data. Verify private storage is outside the source tree.
+11. Confirm there is no submit, email-send, email-connect, or document-generation action. Clicking an original listing opens the external site only by user action.
+12. Stop the server and remove the disposable directory when done.
+
+Development environment: OS socket creation is blocked. Database, screening, and in-memory HTTP tests can run; real localhost HTTP/browser acceptance remains a laptop check.

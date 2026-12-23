@@ -1,0 +1,100 @@
+# Personal job search workspace
+
+A private Python + SQLite application for reducing job-search administration. **Phase 1 is implemented.** It runs locally with no third-party Python dependencies and no outgoing network operations. Email integration, generated application documents, automated discovery, and submission assistance are planned in [PLAN.md](PLAN.md).
+
+## Start
+
+Requires Python 3.10+ with SQLite (development tested on Python 3.12.3 / SQLite 3.45.1).
+
+```bash
+cd ~/Job-Application-Agent
+python3 start.py
+```
+
+Open **http://127.0.0.1:8765** in a browser on the same laptop. Use the numeric address; other Host headers are refused. Stop with Ctrl+C. No pip, Docker, API key, or account login is needed.
+
+Optional port and private storage location:
+
+```bash
+python3 -m jobagent --port 8766 --data-dir /tmp/job-agent-demo
+```
+
+Use `/tmp` only for disposable tests. The default is `$XDG_DATA_HOME/job-agent`, or `~/.local/share/job-agent` when XDG_DATA_HOME is unset. Private storage **must be outside this project directory**. Startup creates a directory with mode 0700 and a database with mode 0600. Data persists across restarts. The application never seeds a real applicant profile.
+
+## GitHub and a second laptop
+
+See [GitHub and Dell setup](docs/GITHUB_SETUP.md) to publish the source, run it on another laptop, and keep future code changes in sync. Each laptop keeps its own private database. GitHub does not synchronize applicant records, job tracking, or diagnostic logs.
+
+## First workflow
+
+1. Open **Applicant profile**. Enter education, technical skills, experience, and certifications as separate facts. Mark a fact verified only after checking it; provide a source reference or explicit personal attestation. Enter location preferences and current authorization information privately. Do not include document numbers or unnecessary immigration details.
+2. **Add opportunity**. Paste a permitted listing URL and listing text, employer, title, pay, location, requisition ID, deadline, and recruiter information. Separate mandatory and preferred requirements. A saved link is never fetched.
+3. Review the four-way classification and its reasons. Exact verified claims support a requirement; broad wording, missing evidence, and compound requirements require human review. Preferred qualification gaps do not disqualify anyone. Target technical and entry-level fields receive a priority indicator.
+4. Resolve listing-specific eligibility questions using the original listing or an authorized reviewer, then record the private evidence. Work authorization never implies export-control eligibility. Leave unknown legal answers unresolved. **Clear** means you have reviewed the restrictions for this listing, not that the program determined legal status.
+5. Move a job to **awaiting review**, then approve it **for preparation** with a review note. Expired/closed jobs and unresolved eligibility/conflicts cannot be approved. This is a foundation for the later document queue; no resumes or cover letters are generated yet. Profile/listing edits invalidate approvals.
+6. If you apply yourself through a permitted platform workflow, record **applied**, the actual submission date, and a private confirmation/evidence note. This does not submit anything. Previously recorded applications cannot return to preparation stages.
+7. Set follow-up dates, review the daily report, and monitor the audit log. Reports are generated on demand; upcoming deadlines cover seven days, and overdue follow-ups remain visible until you edit their date or reach a terminal stage.
+
+## Sources
+
+Manual intake supports Indeed, LinkedIn, Handshake, Gmail, Keysight, Sonoma County Job Link, CalJOBS, and other sources. Source names identify where the user found a listing; they do not imply an integration or permission to automate access. Always use the source's permitted workflow. Phase 1 does not access accounts, read email, scrape pages, bypass access controls, or automatically detect closures online.
+
+Duplicate protection uses the original URL after removing known tracking parameters, and normalized employer + requisition ID, or employer + title + location when no requisition ID exists. URL job IDs are retained. This blocks obvious duplicate intake across sources but is not fuzzy entity resolution: renamed employers, different URLs, and inconsistent/missing requisition IDs may need manual review. Same-role postings without distinct requisition IDs are conservatively flagged as possible duplicates. A deadline is inclusive through the local calendar date; passed deadlines or manually marked closures are expired. No deadline means **availability not independently checked**.
+
+## Privacy and security
+
+- Applicant records, private eligibility review notes, review history, and audit records live in SQLite outside the project. Git ignore rules also exclude databases, tokens, documents, email files, logs, and common private directories. Review files before committing or sharing them.
+- SQLite is **not encrypted**. Use full-disk/home-directory encryption and protect backups. A local OS user with access to your account can read the data. Do not run this service on an untrusted shared machine.
+- The dashboard binds to IPv4 loopback only, checks Host and Origin, uses a random per-process HttpOnly SameSite session cookie and CSRF token, blocks cross-site fetches, and sends a restrictive Content Security Policy. No private data is stored in browser localStorage. Restarting the server resets the browser session; reload the dashboard.
+- This is a single-user local service with no OS-user authentication. Do not expose it with a proxy, tunnel, router forwarding, or a public bind. The underlying [Python HTTP server is not recommended for production](https://docs.python.org/3.12/library/http.server.html).
+- SQL is parameterized; untrusted listing strings are rendered as text. There is no general file-serving endpoint or outbound HTTP client. Employer links open only when you click them, without a referrer or opener access.
+- No passwords or OAuth credentials are accepted, no email is read, no submission route exists, and no employer communications are possible through this increment. Private immigration details are never included in an external payload because there are no external payloads.
+- Evidence and eligibility entries are user assertions. Rules assist triage; they do not verify legal eligibility, evaluate the full meaning of arbitrary prose, or replace qualified advice. [BIS deemed-export guidance](https://www.bis.gov/media/documents/deemed-exports-faqs.pdf) distinguishes exempt categories; the program makes no inference from an employment authorization document to those categories.
+- Audit events are append-only through SQLite triggers and committed with mutations. Profile values are omitted from audit events. Human review notes are private and retained in review history. A computer owner can still alter files: this is not a tamper-proof audit system.
+
+For a backup, stop the application and copy the entire private data directory to protected storage. To remove all local records, stop it and remove that directory yourself. No telemetry or external copies are created by the application.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+python3 -m compileall -q jobagent tests
+```
+
+Tests use synthetic applicant/listing data in temporary directories. Coverage includes exact-evidence screening, stretch roles, EAD/export separation, expiration, validation, duplicate races, approval invalidation, private file permissions, audit integrity, malformed input, CSRF/Host/Origin controls, and the offline intake-to-report workflow.
+
+HTTP workflow tests run both through in-memory HTTP requests and a real ephemeral loopback server. If the environment denies socket creation, only real socket tests are explicitly skipped. They must pass on the laptop before enabling future live integrations. Browser rendering and interaction also require a local smoke check; no browser automation dependency is bundled.
+
+## Layout
+
+- `jobagent/screening.py`: deterministic, explainable qualification/eligibility triage.
+- `jobagent/store.py`: validation, versioned schema, atomic persistence/audit, duplicates, tracking, reports.
+- `jobagent/server.py`: loopback HTTP service, request protections, fixed asset/API routes.
+- `jobagent/static/`: responsive dashboard with profile, jobs, review queue, reports, and audit views.
+- `tests/test_agent.py`: synthetic unit and HTTP workflow tests.
+- [PLAN.md](PLAN.md): incremental implementation and future integration gates.
+
+The SQLite `user_version` is 1. On-disk schema initialization is idempotent; newer schemas are refused. There are no external schema migration dependencies. Dates use the laptop's local timezone; audit timestamps are UTC.
+
+## Restart after a power outage and keep diagnostic logs
+
+Open one Terminal and run:
+
+```bash
+cd ~/Job-Application-Agent
+python3 start.py
+```
+
+Wait for `Local dashboard: http://127.0.0.1:8765`, then open that exact address in your browser. Keep the Terminal open. The browser cannot connect while the application is stopped. Saved database records are reused; this launcher does not reset them.
+
+The launcher displays and saves startup output, errors, and tracebacks in a new timestamped file for each run under **`~/.local/state/job-agent/logs/`**. It also records failed dashboard response codes without request contents. It flushes each write; an abrupt power loss can still lose the last filesystem writes. A missing final exit line can indicate an interrupted run. Logs are private, outside the project, and are never uploaded automatically. Inspect error tracebacks before sharing: they can contain local file paths. Existing database audit records remain separate from these diagnostics.
+
+To run checks with a saved transcript (the app does not start in this mode):
+
+```bash
+python3 start.py --check
+```
+
+Skipped tests are explicitly recorded and remain unverified. See [the local acceptance checklist](docs/LOCAL_CHECK.md) for the remaining laptop checks. Local troubleshooting records and raw validation transcripts are excluded from public source packages. Historical runtime logs cannot be recovered from runs that were never logged; the launcher records future runs.
+
+If startup reports `Address already in use`, a process is already listening on that port. Try the dashboard address; do not start multiple copies or kill an unidentified process. If it reports another error, keep the log and share the final error lines for diagnosis.
