@@ -110,7 +110,7 @@ class Store:
         self.path.chmod(0o600)
         with self.connect() as db:
             version = db.execute('PRAGMA user_version').fetchone()[0]
-            if version > 2:
+            if version > 3:
                 raise ValueError('Database schema is newer than this application.')
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS profile (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL, updated TEXT NOT NULL);
@@ -146,9 +146,36 @@ class Store:
                   last_seen TEXT NOT NULL, relevance TEXT NOT NULL,
                   PRIMARY KEY(source_key,external_id));
                 CREATE INDEX IF NOT EXISTS discovery_items_job ON discovery_items(job_id);
-                PRAGMA user_version=2;
                 COMMIT;
             ''')
+            # Additive v2 -> v3: local email proposals; no mailbox credentials.
+            db.executescript('''
+                BEGIN IMMEDIATE;
+                CREATE TABLE IF NOT EXISTS email_settings (
+                  id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL,
+                  last_scan TEXT NOT NULL DEFAULT '', counts TEXT NOT NULL DEFAULT '{}',
+                  last_error TEXT NOT NULL DEFAULT '');
+                CREATE TABLE IF NOT EXISTS email_messages (
+                  id INTEGER PRIMARY KEY, digest TEXT NOT NULL UNIQUE,
+                  message_identifier TEXT NOT NULL, sender TEXT NOT NULL,
+                  subject TEXT NOT NULL, message_date TEXT NOT NULL,
+                  body TEXT NOT NULL, warnings TEXT NOT NULL,
+                  filename TEXT NOT NULL, imported TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS email_events (
+                  id INTEGER PRIMARY KEY, message_id INTEGER NOT NULL REFERENCES email_messages(id),
+                  kind TEXT NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+                  job_id INTEGER REFERENCES jobs(id), reviewed TEXT NOT NULL DEFAULT '',
+                  note TEXT NOT NULL DEFAULT '');
+                CREATE INDEX IF NOT EXISTS email_events_pending ON email_events(status,id);
+                CREATE TABLE IF NOT EXISTS email_file_reads (
+                  path TEXT PRIMARY KEY, signature TEXT NOT NULL,
+                  message_id INTEGER REFERENCES email_messages(id), checked TEXT NOT NULL);
+                PRAGMA user_version=3;
+                COMMIT;
+            ''')
+            if not db.execute('SELECT 1 FROM email_settings').fetchone():
+                from .mail_intake import DEFAULT_EMAIL_SETTINGS
+                db.execute('INSERT INTO email_settings(id,body) VALUES(1,?)', (json.dumps(DEFAULT_EMAIL_SETTINGS),))
             if not db.execute('SELECT 1 FROM discovery_config').fetchone():
                 from .discovery import DEFAULT_CONFIG
                 db.execute('INSERT INTO discovery_config VALUES(1,?)', (json.dumps(DEFAULT_CONFIG),))
@@ -247,35 +274,38 @@ class Store:
             return job
 
     def transition(self, job_id, raw):
-        status = choice(raw.get('status'), STATUSES)
-        note = text(raw.get('note', ''), 4000)
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            row = db.execute('SELECT * FROM jobs WHERE id=?', (job_id,)).fetchone()
-            if not row:
-                raise LookupError('Job not found.')
-            profile = json.loads(db.execute('SELECT body FROM profile WHERE id=1').fetchone()[0])
-            job = self.unpack(row, profile)
-            review = job['screening']
-            if status == 'approved_for_preparation':
-                if job['status'] != 'awaiting_review':
-                    raise ValueError('Add this opportunity to the review queue first.')
-                if review['expired'] or review['classification'] in ('incompatible', 'eligibility confirmation required'):
-                    raise ValueError('Resolve eligibility questions, conflicts, and expiry before approval.')
-                if not note:
-                    raise ValueError('Approval needs a review note, including any qualification gaps accepted.')
-            submitted_at = job['submitted_at']
-            if status in ('applied', 'interview', 'rejected', 'offer') and not submitted_at:
-                submitted_at = day(raw.get('submitted_at', ''))
-                if not submitted_at or submitted_at > str(date.today()) or not note:
-                    raise ValueError('Manually recorded applications require a non-future submission date and evidence note.')
-            if submitted_at and status in ('new', 'shortlisted', 'awaiting_review', 'approved_for_preparation'):
-                raise ValueError('An application is already recorded; duplicate application preparation is blocked.')
-            db.execute('UPDATE jobs SET status=?,submitted_at=?,updated=? WHERE id=?',
-                       (status, submitted_at, now(), job_id))
-            db.execute('INSERT INTO reviews(job_id,decision,note,timestamp) VALUES (?,?,?,?)', (job_id, status, note, now()))
-            self.audit(db, 'status_changed', 'job', job_id, status)
+            self._transition(db, job_id, raw)
         return self.job(job_id)
+
+    def _transition(self, db, job_id, raw):
+        status = choice(raw.get('status'), STATUSES)
+        note = text(raw.get('note', ''), 4000)
+        row = db.execute('SELECT * FROM jobs WHERE id=?', (job_id,)).fetchone()
+        if not row:
+            raise LookupError('Job not found.')
+        profile = json.loads(db.execute('SELECT body FROM profile WHERE id=1').fetchone()[0])
+        job = self.unpack(row, profile)
+        review = job['screening']
+        if status == 'approved_for_preparation':
+            if job['status'] != 'awaiting_review':
+                raise ValueError('Add this opportunity to the review queue first.')
+            if review['expired'] or review['classification'] in ('incompatible', 'eligibility confirmation required'):
+                raise ValueError('Resolve eligibility questions, conflicts, and expiry before approval.')
+            if not note:
+                raise ValueError('Approval needs a review note, including any qualification gaps accepted.')
+        submitted_at = job['submitted_at']
+        if status in ('applied', 'interview', 'rejected', 'offer') and not submitted_at:
+            submitted_at = day(raw.get('submitted_at', ''))
+            if not submitted_at or submitted_at > str(date.today()) or not note:
+                raise ValueError('Manually recorded applications require a non-future submission date and evidence note.')
+        if submitted_at and status in ('new', 'shortlisted', 'awaiting_review', 'approved_for_preparation'):
+            raise ValueError('An application is already recorded; duplicate application preparation is blocked.')
+        db.execute('UPDATE jobs SET status=?,submitted_at=?,updated=? WHERE id=?',
+                   (status, submitted_at, now(), job_id))
+        db.execute('INSERT INTO reviews(job_id,decision,note,timestamp) VALUES (?,?,?,?)', (job_id, status, note, now()))
+        self.audit(db, 'status_changed', 'job', job_id, status)
 
     def audit_events(self):
         with self.connect() as db:
@@ -289,7 +319,7 @@ class Store:
         jobs = self.jobs()
         today = str(date.today())
         active = [j for j in jobs if j['status'] not in ('withdrawn', 'rejected', 'offer')]
-        return {'date': today, 'discovery_runs': self.discovery_state()['runs'][:10], 'new_opportunities': [j for j in jobs if str(datetime.fromisoformat(j['created']).astimezone().date()) == today],
+        return {'date': today, 'pending_email_reviews': self.pending_email_count(), 'discovery_runs': self.discovery_state()['runs'][:10], 'new_opportunities': [j for j in jobs if str(datetime.fromisoformat(j['created']).astimezone().date()) == today],
                 'prepared_applications': [],
                 'preparation_note': 'Document generation starts in Phase 3; preparation approval is not a prepared application.',
                 'awaiting_review': [j for j in active if j['status'] == 'awaiting_review'],
@@ -379,3 +409,124 @@ class Store:
                        (key, external_id, job_id, stamp, stamp, json.dumps(relevance)))
             self.audit(db, 'job_discovered' if created else 'discovery_duplicate_seen', 'job', job_id, key)
             return created
+
+    def email_settings(self):
+        with self.connect() as db:
+            return json.loads(db.execute('SELECT body FROM email_settings WHERE id=1').fetchone()[0])
+
+    def save_email_settings(self, raw):
+        from .mail_intake import settings
+        config = settings(raw)
+        with self.connect() as db:
+            db.execute('UPDATE email_settings SET body=? WHERE id=1', (json.dumps(config),))
+            self.audit(db, 'email_folder_settings_updated', 'email', 1,
+                       'Local email-folder reader enabled.' if config['enabled'] else 'Local email-folder reader disabled.')
+        return config
+
+    def pending_email_count(self):
+        with self.connect() as db:
+            return db.execute("SELECT COUNT(*) FROM email_events WHERE status='pending'").fetchone()[0]
+
+    def email_state(self):
+        with self.connect() as db:
+            row = db.execute('SELECT * FROM email_settings WHERE id=1').fetchone()
+            state = {'config': json.loads(row['body']), 'last_scan': row['last_scan'],
+                     'counts': json.loads(row['counts']), 'last_error': row['last_error'],
+                     'cached_file_failures': db.execute('SELECT COUNT(*) FROM email_file_reads WHERE message_id IS NULL').fetchone()[0]}
+            events = []
+            for event in db.execute("SELECT * FROM email_events ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END, CASE WHEN status='pending' THEN id END ASC, id DESC LIMIT 200"):
+                item = dict(event)
+                item['payload'] = json.loads(item['payload'])
+                events.append(item)
+            ids = set(event['message_id'] for event in events)
+            messages = []
+            if ids:
+                placeholders = ','.join('?' for _ in ids)
+                for message in db.execute('SELECT * FROM email_messages WHERE id IN (' + placeholders + ') ORDER BY id DESC', tuple(ids)):
+                    item = dict(message)
+                    item.pop('digest')
+                    item['warnings'] = json.loads(item['warnings'])
+                    messages.append(item)
+            state.update(messages=messages, events=events,
+                         pending_count=db.execute("SELECT COUNT(*) FROM email_events WHERE status='pending'").fetchone()[0])
+            return state
+
+    def import_email(self, raw, filename=''):
+        from .mail_intake import parse_email
+        message = parse_email(raw, filename)
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            existing = db.execute('SELECT id FROM email_messages WHERE digest=?', (message['digest'],)).fetchone()
+            if existing:
+                return {'message_id': existing['id'], 'duplicate': True, 'proposals': 0}
+            if message['message_identifier'] and db.execute('SELECT 1 FROM email_messages WHERE message_identifier=?', (message['message_identifier'],)).fetchone():
+                message['warnings'].append('Another imported message has the same Message-ID but different contents; both were retained for review.')
+            stamp = now()
+            message_id = db.execute('INSERT INTO email_messages(digest,message_identifier,sender,subject,message_date,body,warnings,filename,imported) VALUES(?,?,?,?,?,?,?,?,?)',
+                (message['digest'], message['message_identifier'], message['sender'], message['subject'],
+                 message['message_date'], message['body'], json.dumps(message['warnings']), message['filename'], stamp)).lastrowid
+            for event in message['proposals']:
+                db.execute('INSERT INTO email_events(message_id,kind,payload) VALUES(?,?,?)',
+                           (message_id, event['kind'], json.dumps(event['payload'])))
+            self.audit(db, 'email_imported', 'email', message_id, 'Extracted private proposals; no application status changed.')
+            return {'message_id': message_id, 'duplicate': False, 'proposals': len(message['proposals'])}
+
+    def review_email_event(self, event_id, raw):
+        action = choice(raw.get('action'), ('dismiss', 'create_job', 'link', 'update_status'))
+        note = text(raw.get('note', ''), 4000)
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            event = db.execute('SELECT * FROM email_events WHERE id=?', (event_id,)).fetchone()
+            if not event:
+                raise LookupError('Email proposal not found.')
+            if event['status'] != 'pending':
+                return {'already_reviewed': True, 'job_id': event['job_id']}
+            job_id = None
+            if action == 'create_job':
+                if event['kind'] != 'job_alert' or not isinstance(raw.get('job'), dict):
+                    raise ValueError('Choose a job-alert proposal and review its listing fields first.')
+                job = validate_job({**raw['job'], 'source': 'Email alert', 'requirements_reviewed': False,
+                                    'export_review': 'unknown', 'eligibility_evidence': '', 'incompatibility_reason': ''})
+                identity = norm(job['employer']) + '|' + (('req:' + norm(job['requisition_id'])) if job['requisition_id']
+                            else ('role:' + norm(job['title']) + '|' + norm(job['location'])))
+                existing = db.execute('SELECT id FROM jobs WHERE canonical_url=? OR identity=? ORDER BY id LIMIT 1', (job['url'], identity)).fetchone()
+                if existing:
+                    job_id = existing['id']  # Link only: never overwrite existing decisions or details.
+                else:
+                    stamp = now()
+                    job_id = db.execute('INSERT INTO jobs(body,canonical_url,identity,created,updated) VALUES(?,?,?,?,?)',
+                                        (json.dumps(job), job['url'], identity, stamp, stamp)).lastrowid
+                    self.audit(db, 'email_job_created', 'job', job_id, 'Reviewed email proposal; listing eligibility remains unresolved.')
+            elif action in ('link', 'update_status'):
+                supplied = raw.get('job_id')
+                if isinstance(supplied, bool) or not isinstance(supplied, int):
+                    raise ValueError('Explicitly select the existing job for this message.')
+                job_id = supplied
+                if not db.execute('SELECT id FROM jobs WHERE id=?', (job_id,)).fetchone():
+                    raise LookupError('Job not found.')
+                if not note:
+                    raise ValueError('Add a review/evidence note before linking or changing a job.')
+                if action == 'update_status':
+                    choice(raw.get('status'), ('applied', 'interview', 'rejected'))
+                    self._transition(db, job_id, {'status': raw['status'], 'note': note,
+                                                'submitted_at': raw.get('submitted_at', '')})
+            db.execute('UPDATE email_events SET status=?,job_id=?,reviewed=?,note=? WHERE id=?',
+                       ('dismissed' if action == 'dismiss' else 'accepted', job_id, now(), note, event_id))
+            self.audit(db, 'email_proposal_reviewed', 'email_event', event_id, action)
+            return {'already_reviewed': False, 'job_id': job_id}
+
+    def email_file_seen(self, path, signature):
+        with self.connect() as db:
+            return bool(db.execute('SELECT 1 FROM email_file_reads WHERE path=? AND signature=?', (path, signature)).fetchone())
+
+    def record_email_file(self, path, signature, message_id):
+        with self.connect() as db:
+            db.execute('INSERT INTO email_file_reads VALUES(?,?,?,?) ON CONFLICT(path) DO UPDATE SET signature=excluded.signature,message_id=excluded.message_id,checked=excluded.checked',
+                       (path, signature, message_id, now()))
+
+    def record_email_scan(self, counts, error):
+        if counts['failed'] and not error:
+            error = 'Some email files were unreadable, malformed, or over 1 MB. Unchanged files are skipped; import corrected files manually or modify them.'
+        with self.connect() as db:
+            db.execute('UPDATE email_settings SET last_scan=?,counts=?,last_error=? WHERE id=1', (now(), json.dumps(counts), error))
+            self.audit(db, 'email_folder_checked', 'email', 1, json.dumps({'counts': counts, 'error': error}))

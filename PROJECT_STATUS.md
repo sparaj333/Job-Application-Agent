@@ -6,7 +6,7 @@ Last reviewed: **2026-12-23**. This is a description of the inspected code, not 
 
 Job-Application-Agent is a personal job-search management application for one local user. It is intended to reduce work involved in finding realistic technical opportunities, comparing requirements with verified applicant facts, preparing truthful applications, and tracking progress.
 
-**The current implementation includes Phase 1 and two automatic job-discovery increments.** It provides a Python/SQLite backend and a browser dashboard. Opt-in public feeds fill listing details automatically and produce locally ranked suggestions. It does not use an AI model, search every job board/employer, read Gmail, generate resumes, submit applications, or communicate with employers. See [the discovery guide](docs/DISCOVERY.md).
+**The current implementation includes Phase 1, two public job-discovery increments, and local email-file intake.** It provides a Python/SQLite backend and a browser dashboard. Opt-in public feeds fill listing details automatically and produce locally ranked suggestions. It does not use an AI model, search every job board/employer, synchronize an online Gmail mailbox, generate resumes, submit applications, or communicate with employers. See [the discovery guide](docs/DISCOVERY.md).
 
 The source repository is intended to be **public** at <https://github.com/sparaj333/Job-Application-Agent>. The owner reported seeing the initial uploaded files. The developer environment could inspect the local upload checkout, but could not independently query GitHub because terminal network access was unavailable. Public source does not make the local database or dashboard public.
 
@@ -17,7 +17,7 @@ The main use case is an older Ubuntu laptop with approximately 6 GB RAM. Keep th
 | Area | Implemented now | Remaining work |
 | --- | --- | --- |
 | Applicant profile | Editable facts, verification markers, evidence, locations, private authorization information | Document-backed fact extraction, richer preferences, evidence versioning |
-| Intake | Automatic public-feed intake plus manual URLs/details | Expanded employer coverage and email intake |
+| Intake | Automatic public feeds, selected .eml import, opt-in private email-folder reader, manual URLs/details | Expanded employer coverage and live mailbox synchronization |
 | Sources | Remotive, configured Greenhouse/Lever boards, and opt-in starter employer cards; manual labels for other sources | Indeed/LinkedIn/Handshake/Keysight/CalJOBS/Job Link integrations and authorized email |
 | Qualification matching | Exact normalized verified claims; separate mandatory/preferred lists; explanations | Reviewed semantic matching and richer education/experience comparisons |
 | Prioritization | Boundary-aware title phrases and related technical roles, location/profile-fact suggestion reasons, lower scores for senior titles, ordering by screening/target field and relevance | Semantic matching, structured pay, commute, and richer training ranking |
@@ -25,10 +25,10 @@ The main use case is an older Ubuntu laptop with approximately 6 GB RAM. Keep th
 | Classification | Strong match, reasonable stretch, eligibility confirmation required, incompatible | Better handling of ambiguity without automatic rejection |
 | Review queue | Awaiting review and approval for preparation, with notes/history | Review of actual generated application documents and answers |
 | Application materials | None; prepared-applications report is deliberately empty | Tailored resumes, cover letters, verified screening answers |
-| Tracking | Manual application status, external submission date/evidence, recruiter and follow-up fields | Confirmation-email ingestion, scheduled reminders |
+| Tracking | Manual tracking plus reviewable confirmation/interview/rejection/recruiter email proposals | Live mailbox sync, stronger message linking, scheduled reminders |
 | Duplicates/expiry | URL and employer/role identity checks; deadline and manual closure flags | Fuzzy employer/posting resolution and permitted availability checks |
 | Daily report | On-demand dashboard report with deadlines and follow-ups | Scheduling, durable report exports |
-| Diagnostics | Private startup/test transcripts, audit/review records, persisted discovery runs/counts/errors and source check times | Broader failure recovery and operational diagnostics |
+| Diagnostics | Private transcripts, audit/review records, discovery history, email-folder scan/error counts and cached failures | Broader failure recovery and operational diagnostics |
 | Distribution | Reviewed source-only ZIP/folder builder; GitHub and second-laptop guide | Automatic release workflow, encrypted backup/restore, database merge |
 
 ## Automatic job-finding workflow
@@ -38,6 +38,14 @@ Open **Find jobs**, review job interests and location preferences, choose public
 Discovery starts disabled for existing and new databases. The search action explicitly enables public reading and the selected schedule. Requests are GET-only to fixed provider endpoints and contain no profile information. Matching happens locally. Checks default to every 24 hours and respect a persisted minimum of six hours per source, including manual runs and failures. Scheduling works only while the app/laptop is on; overdue checks can run after restart. Uncheck discovery and save to stop future imports.
 
 Imported qualifications and eligibility remain unreviewed. A suggestion score is not proof of qualification or remote/country eligibility. Repeat sightings preserve saved job text, edits, decisions, and submissions; changed descriptions are not automatically merged. Missing feed items are not assumed closed. See [DISCOVERY.md](docs/DISCOVERY.md) for provider attribution, coverage, limits, and acceptance checks.
+
+## Local job-alert email workflow
+
+Open **Email inbox** and import selected `.eml` files (up to 1 MB each), or explicitly enable a private local folder outside Git. The folder reader checks approximately once per minute while the app is on. It never connects to an online mailbox or modifies the original files.
+
+The parser extracts text/direct job links and suggests job-alert, confirmation, interview, rejection, or recruiter proposals. Attachments and attached messages are ignored; HTML is not executed and links are not fetched. All proposed job creation, linking, and status changes require an explicit review decision. The selected job, evidence note, and actual submission date (when missing from existing tracking) must be supplied by the reviewer. Imported legal/qualification claims remain unreviewed.
+
+Repeated raw messages are idempotent. Reused Message-IDs with different contents are retained with warnings. Review actions and any tracking change are committed atomically and cannot be repeated by double-clicking. Duplicate jobs are linked without overwriting existing fields/status/reviews. Headers, previews, proposals, and folder-cache metadata remain in the private SQLite database; raw uploaded files and attachment bytes are not retained by the app. See [EMAIL_INTAKE.md](docs/EMAIL_INTAKE.md).
 
 ## Run, test, and stop
 
@@ -89,6 +97,7 @@ jobagent/screening.py - deterministic classification and explanations
 | `jobagent/__main__.py` | Supports `python3 -m jobagent` |
 | `jobagent/server.py` | Loopback server, fixed routes/assets, browser session and request protection |
 | `jobagent/store.py` | Input validation, schema initialization, transactions, duplicate checks, tracking, reports |
+| `jobagent/mail_intake.py` | Local MIME parsing, direct job-link proposals, message-type suggestions, and opt-in .eml folder watcher |
 | `jobagent/matching.py` | Small, explainable title-expansion vocabulary for suggestions, separate from qualification screening |
 | `jobagent/discovery.py` | Public GET adapters, HTML-to-text extraction, local suggestion scoring, background worker/scheduler |
 | `jobagent/screening.py` | Verified-evidence comparison, review questions, classification, expiry |
@@ -96,6 +105,7 @@ jobagent/screening.py - deterministic classification and explanations
 | `jobagent/static/app.js` | Profile/job editing, filtering, review decisions, report and audit views |
 | `jobagent/static/style.css` | Responsive dashboard styling |
 | `tests/test_agent.py` | Screening, persistence, validation, audit, HTTP protection/workflow checks |
+| `tests/test_mail_intake.py` | Synthetic MIME, deduplication, review, tracking atomicity, folder-reader, and schema-upgrade checks |
 | `tests/test_matching.py` | Related title, boundary, symbol, and qualification-noninference regression tests |
 | `tests/test_discovery.py` | Mock feed/transport, import, interval, scheduler, migration, and failure tests |
 | `tests/test_diagnostics.py` | Transcript retention, exit/error handling, private permissions |
@@ -105,7 +115,7 @@ jobagent/screening.py - deterministic classification and explanations
 
 ### Persistent storage
 
-SQLite schema version: **2**, recorded with `PRAGMA user_version`. Startup initializes an absent schema or adds discovery tables to schema 1 without deleting profile/job/review/audit data. New discovery settings default to disabled. Newer schema versions are refused. Future migrations still need explicit tests and a backup plan.
+SQLite schema version: **3**, recorded with `PRAGMA user_version`. Additive migrations preserve schema-1/2 profile, jobs, reviews, audit, and discovery data/settings and add local email tables. New discovery and email-folder settings default to disabled; existing discovery settings are preserved. Newer schemas are refused. Stop the app and back up private storage before upgrades. Future migrations still need explicit tests and a backup plan.
 
 | Table | Contents |
 | --- | --- |
@@ -117,6 +127,10 @@ SQLite schema version: **2**, recorded with `PRAGMA user_version`. Startup initi
 | `discovery_sources` | Persisted per-source attempt/success/next-due timestamps and last error |
 | `discovery_runs` | Source search status, counts, safe errors, and start/finish timestamps |
 | `discovery_items` | Provider ID to job mapping, first/last seen, local relevance reasons |
+| `email_settings` | Opt-in private folder configuration, scan counts/timestamp/error |
+| `email_messages` | Raw-byte fingerprint, unverified headers, text preview, warnings, original filename |
+| `email_events` | Pending/reviewed proposals, linked job, reviewer note and timestamp |
+| `email_file_reads` | Local file path/mtime/size signature, import reference, checked timestamp |
 
 Most business fields live in validated JSON bodies, not individual SQL columns. Stored job details include salary text, mandatory/preferred lists, deadline, recruiter notes, follow-up date, closure flag, and private eligibility review evidence. Profile facts have category, value, verification flag, and evidence. No real applicant facts are seeded.
 
@@ -132,10 +146,15 @@ On Ubuntu, database directories are restricted to mode 0700 and database files t
 | GET | `/api/state` | Local profile, jobs with current screening/history, choices, CSRF token |
 | GET | `/api/report` | On-demand daily report |
 | GET | `/api/discovery` | Search settings, per-source check state, recent runs, worker state |
+| GET | `/api/email` | Private proposals/message previews, folder scan state, pending/failure counts |
 | GET | `/api/audit` | Latest 200 audit events |
 | POST | `/api/profile` | Validate/save profile and invalidate preparation approvals |
 | POST | `/api/discovery/settings` | Validate/save local feed/search/schedule configuration |
 | POST | `/api/discovery/run` | Start a background read-only public-feed search when enabled/due |
+| POST | `/api/email/import` | Parse a user-selected base64 .eml file, maximum decoded size 1 MB |
+| POST | `/api/email/settings` | Save explicit local-folder reading settings |
+| POST | `/api/email/check` | Start a configured local-folder check |
+| POST | `/api/email/events/{id}/review` | One-use reviewed job creation/linking/status update or dismissal |
 | POST | `/api/jobs` | Validate/save a manually supplied job |
 | POST | `/api/jobs/{id}/edit` | Edit listing and invalidate its preparation approval |
 | POST | `/api/jobs/{id}/status` | Record review/tracking decision with validation |
@@ -164,13 +183,14 @@ Preparation approval does not create documents or authorize submission. To recor
 
 ## Verification evidence
 
-Most recent completed suite run in the development environment: **2026-12-23**, after adding the Lever/starter-source/title-matching increment. Application tests used temporary storage and mocked provider responses; no real applicant database or live feed was used.
+Most recent completed suite run in the development environment: **2026-12-23**, after adding local email intake, the optional file-folder reader, review queue, and schema-3 migration. No real mailbox or applicant database was read during development. Application tests used temporary storage and mocked provider responses; no real applicant database or live feed was used.
 
 | Check | Result | Limit |
 | --- | --- | --- |
-| Python tests | 81 discovered; 74 passed, 7 explicitly skipped, 0 failures/errors | Seven real localhost HTTP tests could not create sockets in the development sandbox |
+| Python tests | 105 discovered; 97 passed, 8 explicitly skipped, 0 failures/errors | Eight real localhost HTTP tests could not create sockets in the development sandbox |
 | In-memory HTTP workflow | Passed as part of the suite | Exercises request parsing/routes/protections without a real listening socket |
 | Public-feed discovery | Passed synthetic adapter, transport, import, duplicate-preservation, source interval, scheduler, failure, and v1-to-v2 migration tests | Live provider/network/browser checks remain unverified |
+| Local email intake | Synthetic MIME, duplicate-message/job, approval/dismissal, atomic tracking, folder failure/cache, route, and schema-2-to-3 checks passed | No online mailbox connection or full browser acceptance |
 | SQLite, screening, diagnostics | Passed as part of the suite | Synthetic data only; not independent verification of applicant facts |
 | Python compilation | Passed in development | Does not establish browser behavior or production readiness |
 | Dashboard JavaScript syntax | Passed in an earlier development check | No automated browser interaction coverage |
@@ -182,13 +202,13 @@ A skipped test is not a passed test. Run all tests and complete the local accept
 
 ## Known limitations and outstanding work
 
-- Discovery is limited to Remotive and configured Greenhouse/global Lever boards; the starter set has two employer sources. Gmail/email intake, broad job-board search, document generation, and submissions remain absent. Do not present other manual source labels as integrations.
+- Discovery is limited to Remotive and configured Greenhouse/global Lever boards; the starter set has two employer sources. Live Gmail synchronization, broad job-board search, document generation, and submissions remain absent; local .eml intake is available. Do not present other manual source labels as integrations.
 - Exact qualification matching misses paraphrases, degrees with alternate names, compound requirements, and implicit experience. User review is essential.
 - The authorization form expects a validity date. Screening mentions an evidence-backed exemption, but there is currently no exemption field or implemented way for that wording to clear the date check. This is a known UI/rule inconsistency, not an instruction to invent an expiry date.
 - Duplicate protection is conservative and incomplete: changing employer names, missing/inconsistent requisition IDs, or different representations of the same role can bypass identity matching. Separate reposts without IDs can also be flagged as duplicates. No fuzzy or cross-provider identity resolution exists.
-- Public feeds supply published postings but do not certify current availability. Saved descriptions are not refreshed/merged on repeat sightings, and absent jobs are not assumed closed. The daily report remains on demand and prepared applications remain empty. Only feed discovery currently has a scheduler.
-- Form/status validation is not a complete state machine. Manual mistakes and unusual recruiting sequences need review. There is no dedicated UI to correct a previously recorded submission date, delete/export records, or reconcile two databases.
-- All jobs and review history are loaded into the dashboard; there is no pagination. Audit display is limited to the latest 200 events. Large datasets have not been load-tested.
+- Public feeds supply published postings but do not certify current availability. Saved descriptions are not refreshed/merged on repeat sightings, and absent jobs are not assumed closed. The daily report remains on demand and prepared applications remain empty. Public-feed discovery and the optional local email-folder reader have in-process schedulers; report generation remains on demand.
+- Form/status validation is not a complete state machine. Manual mistakes and unusual recruiting sequences need review. There is no dedicated UI to correct a previously recorded submission date, delete/export records or email messages, or reconcile two databases.
+- All jobs and review history are loaded into the dashboard; there is no pagination. Audit display is limited to the latest 200 events. Email proposals are limited to 200 displayed items, pending first, with an explicit total pending count; previews are capped at 12,000 characters and message size at 1 MB. Large datasets have not been load-tested.
 - Private storage is unencrypted. The local browser session is not OS-user authentication, and the audit log is not tamper-proof against an account owner. Do not expose this HTTP service to a public network or use it on an untrusted shared computer.
 - Request diagnostics omit normal request contents, but unexpected tracebacks can include local paths. Logs require review before sharing.
 - A power loss can interrupt the process and lose recent filesystem writes. Discovery claims survive restarts; an unfinished run is marked interrupted at its next due claim. There is no OS automatic restart, encrypted backup workflow, or tested power-loss recovery guarantee.
@@ -208,7 +228,7 @@ Future connectors must use documented, permitted APIs/workflows. Do not bypass C
 1. Complete real localhost HTTP, public-feed access, and browser acceptance on Ubuntu; keep results private and update this status summary.
 2. Resolve the authorization-expiry wording/field inconsistency using explicit, evidence-backed profile choices. Do not guess legal answers or broaden legal conclusions.
 3. Decide the primary working Git checkout, verify clean source-only commits, and add lightweight CI using synthetic fixtures. Choose a license if external reuse is intended.
-4. Expand verified local employer feed coverage and improve discovery matching. Then implement Phase 2B email intake using synthetic `.eml` fixtures and an idempotent proposal/review workflow. Add live read-only email authorization only after offline tests and explicit user setup.
+4. Expand employer coverage and implement Phase 2C live read-only mailbox authorization with secure OAuth storage and user-selected labels/date bounds. Reuse the existing private email-proposal review queue and add provider-message idempotency. Local .eml export/import remains a supported offline path.
 5. Implement Phase 3 with per-claim provenance, versioned documents and answers, and review/approval bound to exact content.
 6. Implement Phase 4 only for documented permitted methods, with explicit per-action approval, duplicate-submission controls, and confirmation evidence. Add local scheduling without automatic employer messages.
 

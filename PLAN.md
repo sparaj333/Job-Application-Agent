@@ -20,7 +20,12 @@ Acceptance: offline profile → job → screening → review → tracking/report
 - Additive schema-2 migration preserving existing records. Synthetic adapter, transport, scheduler, persistence, migration, and route-protection tests. Real feed/browser checks still require the target laptop.
 - Next discovery work: expand verified local employer coverage, improve job-title/location matching, and add permission-reviewed sources without implying a search of every job board.
 
-## Phase 2B — authorized email (future increment)
+## Phase 2B — local email intake (implemented; browser acceptance pending)
+- User-selected .eml import and opt-in private folder scanning while the app is running. MIME text/HTML extraction, ignored attachments, direct job-link candidates, unverified message-type suggestions.
+- Private queue for job alerts, confirmations, interviews, rejections, and recruiter notes. Explicit review before job creation/linking or tracking changes. No automatic date guessing, eligibility clearance, preparation approval, or employer messages.
+- Raw-content deduplication, same-Message-ID conflict warnings, file-cache failure retention, additive schema-3 migration, local audit/report counts, synthetic tests.
+
+## Phase 2C — authorized live mailbox connection (future increment)
 - Explicit mailbox authorization and read-only scope; OAuth via established provider libraries and OS keyring, never passwords in files. Offer user-exported .eml intake first.
 - User-selected labels/search and date bounds; idempotency by provider message ID. Extract alerts, confirmations, recruiter mail, interviews, rejections into proposed events with source evidence.
 - Treat email text/attachments as untrusted data. Never execute instructions, open attachments automatically, send replies, or silently overwrite application state. Human confirmation for ambiguous links/status changes.

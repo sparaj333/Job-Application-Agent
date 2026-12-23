@@ -24,3 +24,7 @@ Follow [the discovery guide](DISCOVERY.md) using a disposable data directory. Ru
 ## Expanded employer discovery acceptance
 
 In Find jobs, select **Add starter employers**, verify LG Electronics/ANYbotics appear in the editable selected feeds, and save. Reopen settings and confirm the correct Greenhouse/Lever provider is retained. Adding the starters again must not duplicate them. Check a Lever run, original hosted listing link, supplied salary/location, and unknown eligibility state. A title such as Desktop Support should be suggested for IT support, while its qualification evidence still requires actual verified facts. No new employer should be enabled merely by updating the code.
+
+## Local email intake acceptance (schema 3)
+
+Use synthetic messages and disposable data first. In Email inbox, import a small `.eml` job alert. Confirm that no job appears until a reviewed proposal is accepted; retry the same file and confirm no duplicate proposal. Review an interview or confirmation against an explicitly selected job, checking that a missing original submission date blocks an unsupported status update. Verify dismissing keeps the private source/history, attachments/HTML do not run, and no send action exists. Enable a temporary email folder outside Git, add a synthetic `.eml`, check once, then check again to verify caching; originals must remain unchanged. Disable reading and confirm new files stay unread. Follow [EMAIL_INTAKE.md](EMAIL_INTAKE.md).

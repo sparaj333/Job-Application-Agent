@@ -10,11 +10,11 @@ SOURCE_FILES = (
     '.gitignore', '.gitattributes', 'README.md', 'PLAN.md', 'start.py',
     'package_source.py', 'PROJECT_STATUS.md',
     'jobagent/__init__.py', 'jobagent/__main__.py', 'jobagent/server.py',
-    'jobagent/store.py', 'jobagent/screening.py', 'jobagent/discovery.py', 'jobagent/matching.py',
+    'jobagent/store.py', 'jobagent/screening.py', 'jobagent/discovery.py', 'jobagent/matching.py', 'jobagent/mail_intake.py',
     'jobagent/static/index.html', 'jobagent/static/app.js',
     'jobagent/static/style.css',
-    'tests/test_agent.py', 'tests/test_diagnostics.py', 'tests/test_discovery.py', 'tests/test_matching.py',
-    'docs/GITHUB_SETUP.md', 'docs/LOCAL_CHECK.md', 'docs/HANDOFF_PROMPT.md', 'docs/DISCOVERY.md',
+    'tests/test_agent.py', 'tests/test_diagnostics.py', 'tests/test_discovery.py', 'tests/test_matching.py', 'tests/test_mail_intake.py',
+    'docs/GITHUB_SETUP.md', 'docs/LOCAL_CHECK.md', 'docs/HANDOFF_PROMPT.md', 'docs/DISCOVERY.md', 'docs/EMAIL_INTAKE.md',
 )
 
 

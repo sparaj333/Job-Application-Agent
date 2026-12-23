@@ -38,3 +38,5 @@ Thumbs.db
 # Keep local diagnostic history out of public commits
 docs/validation-*.txt
 docs/TROUBLESHOOTING_RECORD.md
+*.mbox
+*.msg

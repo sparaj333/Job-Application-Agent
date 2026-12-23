@@ -1,11 +1,12 @@
 # Personal job search workspace
 
-A local Python + SQLite application for finding and managing realistic job opportunities. **Phase 1 and the first automatic-discovery increment are implemented.** It uses no third-party Python dependencies. Optional, read-only public feeds find listings and fill their details automatically; qualification matching happens locally. Applications and employer messages remain disabled.
+A local Python + SQLite application for finding and managing realistic job opportunities. **The local foundation, public-feed discovery, and first local email-intake increment are implemented.** It uses no third-party Python dependencies. Optional, read-only public feeds find listings and fill their details automatically; qualification matching happens locally. Applications and employer messages remain disabled.
 
-Open **Find jobs → Save and find jobs** to start. Sources include Remotive's public remote-job feed and official employer Greenhouse/Lever boards. Use **Add starter employers** to add LG Electronics and ANYbotics without looking up tokens, then **Save and find jobs**. Scheduled checks run while the laptop and app are on. See [automatic discovery](docs/DISCOVERY.md) for setup, coverage, source terms, and limitations. Authorized email, generated application documents, and submission assistance remain planned in [PLAN.md](PLAN.md).
+Open **Find jobs → Save and find jobs** to start. Sources include Remotive's public remote-job feed and official employer Greenhouse/Lever boards. Use **Add starter employers** to add LG Electronics and ANYbotics without looking up tokens, then **Save and find jobs**. Scheduled checks run while the laptop and app are on. See [automatic discovery](docs/DISCOVERY.md) for setup, coverage, source terms, and limitations. Selected `.eml` files can now be analyzed under **Email inbox**, with an optional private-folder watcher and explicit proposal review. Direct Gmail synchronization, generated application documents, and submission assistance remain planned in [PLAN.md](PLAN.md).
 
 ## Project documentation
 
+- **[Email intake and review](docs/EMAIL_INTAKE.md):** selected-file import, local folder automation, privacy, and tracking proposals.
 - **[Automatic job discovery](docs/DISCOVERY.md):** how searches work, source setup, scheduling, privacy, and limitations.
 - **[Current status and developer handoff](PROJECT_STATUS.md):** implemented features, architecture, database/API overview, actual test results, known limitations, and next steps.
 - **[Copyable continuation prompt](docs/HANDOFF_PROMPT.md):** context for another developer or AI session; replace its final line with the next task.
@@ -13,7 +14,7 @@ Open **Find jobs → Save and find jobs** to start. Sources include Remotive's p
 - **[Laptop acceptance checklist](docs/LOCAL_CHECK.md):** manual checks still needed on the target machine.
 - **[GitHub and second-laptop setup](docs/GITHUB_SETUP.md):** publishing and working across computers.
 
-The source is public; applicant records and diagnostic logs stay outside the repository. The app provides optional automatic public-feed discovery, manual intake, and local tracking. Email integration, document generation, and submissions are future work.
+The source is public; applicant records and diagnostic logs stay outside the repository. The app provides optional automatic public-feed discovery, manual intake, and local tracking. Live mailbox synchronization, document generation, and submissions are future work; local email-file intake is available.
 
 ## Start
 
@@ -52,7 +53,7 @@ See [GitHub and Dell setup](docs/GITHUB_SETUP.md) to publish the source, run it 
 
 Automatic discovery supports Remotive's public remote feed and configured employer Greenhouse and Lever Job Boards. Starter employer feeds are opt-in; no new employers are silently enabled on existing installations. See [provider details and request limits](docs/DISCOVERY.md). The app sends only fixed public GET requests; no applicant details are sent. Discovery is disabled until you enable it in the dashboard.
 
-Manual intake also supports Indeed, LinkedIn, Handshake, Gmail, Keysight, Sonoma County Job Link, CalJOBS, and other sources. These source labels do not imply automated integrations. Always use each source's permitted workflow. This increment does not access job-board accounts, read email, scrape arbitrary pages, bypass access controls, or automatically establish that missing jobs are closed.
+Manual intake also supports Indeed, LinkedIn, Handshake, Gmail, Keysight, Sonoma County Job Link, CalJOBS, and other sources. These source labels do not imply automated integrations. Always use each source's permitted workflow. This increment does not access job-board accounts or online mailboxes, scrape arbitrary pages, bypass access controls, or automatically establish that missing jobs are closed.
 
 Duplicate protection uses the original URL after removing known tracking parameters, and normalized employer + requisition ID, or employer + title + location when no requisition ID exists. URL job IDs are retained. This blocks obvious duplicate intake across sources but is not fuzzy entity resolution: renamed employers, different URLs, and inconsistent/missing requisition IDs may need manual review. Same-role postings without distinct requisition IDs are conservatively flagged as possible duplicates. A deadline is inclusive through the local calendar date; passed deadlines or manually marked closures are expired. No deadline means **availability not independently checked**.
 
@@ -63,7 +64,7 @@ Duplicate protection uses the original URL after removing known tracking paramet
 - The dashboard binds to IPv4 loopback only, checks Host and Origin, uses a random per-process HttpOnly SameSite session cookie and CSRF token, blocks cross-site fetches, and sends a restrictive Content Security Policy. No private data is stored in browser localStorage. Restarting the server resets the browser session; reload the dashboard.
 - This is a single-user local service with no OS-user authentication. Do not expose it with a proxy, tunnel, router forwarding, or a public bind. The underlying [Python HTTP server is not recommended for production](https://docs.python.org/3.12/library/http.server.html).
 - SQL is parameterized; untrusted listing strings are rendered as text. There is no general file-serving endpoint or arbitrary outbound URL fetcher. The optional feed client uses fixed provider hosts, GET-only requests, response limits, and no redirects. Employer links open only when you click them, without a referrer or opener access.
-- No passwords or OAuth credentials are accepted, no email is read, no submission route exists, and no employer communications are possible through this increment. Public-feed requests contain no applicant information. Matching and private eligibility review remain local.
+- No passwords or OAuth credentials are accepted, only email files explicitly supplied/authorized by the user are read, no submission route exists, and no employer communications are possible through this increment. Public-feed requests contain no applicant information. Matching and private eligibility review remain local.
 - Evidence and eligibility entries are user assertions. Rules assist triage; they do not verify legal eligibility, evaluate the full meaning of arbitrary prose, or replace qualified advice. [BIS deemed-export guidance](https://www.bis.gov/media/documents/deemed-exports-faqs.pdf) distinguishes exempt categories; the program makes no inference from an employment authorization document to those categories.
 - Audit events are append-only through SQLite triggers and committed with mutations. Profile values are omitted from audit events. Human review notes are private and retained in review history. A computer owner can still alter files: this is not a tamper-proof audit system.
 
@@ -82,6 +83,7 @@ HTTP workflow tests run both through in-memory HTTP requests and a real ephemera
 
 ## Layout
 
+- `jobagent/mail_intake.py`: local MIME parsing, email proposal extraction, and opt-in folder watcher; no mailbox login or sending.
 - `jobagent/matching.py`: boundary-aware technical title vocabulary for suggestions; does not verify qualifications.
 - `jobagent/discovery.py`: read-only feed adapters, local relevance suggestions, and background scheduling.
 - `jobagent/screening.py`: deterministic, explainable qualification/eligibility triage.
@@ -91,7 +93,7 @@ HTTP workflow tests run both through in-memory HTTP requests and a real ephemera
 - `tests/test_agent.py`: synthetic unit and HTTP workflow tests.
 - [PLAN.md](PLAN.md): incremental implementation and future integration gates.
 
-The SQLite `user_version` is 2. Its additive schema-1 migration preserves existing applicant, job, audit, and review records and adds discovery settings/history with discovery initially disabled. On-disk schema initialization is idempotent; newer schemas are refused. There are no external schema migration dependencies. Dates use the laptop's local timezone; audit timestamps are UTC.
+The SQLite `user_version` is 3. Additive migrations preserve existing applicant, job, audit, review, and discovery records and add local email settings/proposals. Public discovery and email-folder reading both start disabled on new installations; existing discovery settings are preserved on upgrade. On-disk schema initialization is idempotent; newer schemas are refused. There are no external schema migration dependencies. Dates use the laptop's local timezone; audit timestamps are UTC.
 
 ## Restart after a power outage and keep diagnostic logs
 

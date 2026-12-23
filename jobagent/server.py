@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .store import SOURCES, STATUSES, Store
 from .discovery import DiscoveryService
+from .mail_intake import EmailWatcher, decode_upload
 
 STATIC = Path(__file__).parent / 'static'
 MAX_BODY = 256_000
@@ -19,6 +20,7 @@ class LocalServer(ThreadingHTTPServer):
     def __init__(self, port, store):
         self.store = store
         self.discovery = DiscoveryService(store)
+        self.email = EmailWatcher(store)
         self.session = secrets.token_urlsafe(32)
         self.csrf = secrets.token_urlsafe(32)
         super().__init__(('127.0.0.1', port), Handler)
@@ -27,6 +29,7 @@ class LocalServer(ThreadingHTTPServer):
 
     def server_close(self):
         self.discovery.stop()
+        self.email.stop()
         super().server_close()
 
 class Handler(BaseHTTPRequestHandler):
@@ -102,6 +105,12 @@ class Handler(BaseHTTPRequestHandler):
             self.server.store.record_access(self.path)
             service = getattr(self.server, 'discovery', None)
             self.reply(200, service.state() if service else self.server.store.discovery_state())
+        elif self.path == '/api/email':
+            self.server.store.record_access(self.path)
+            state = self.server.store.email_state()
+            watcher = getattr(self.server, 'email', None)
+            state['running'] = bool(watcher and watcher.lock.locked())
+            self.reply(200, state)
         elif self.path == '/api/report':
             self.server.store.record_access(self.path)
             self.reply(200, self.server.store.report())
@@ -121,8 +130,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get_content_type() != 'application/json':
                 raise ValueError('Send JSON content.')
             length = int(self.headers.get('Content-Length', '0'))
-            if not 0 < length <= MAX_BODY:
-                raise ValueError('Request is empty or too large (maximum 256 KB).')
+            limit = 1_400_000 if self.path == '/api/email/import' else MAX_BODY
+            if not 0 < length <= limit:
+                raise ValueError('Request is empty or too large for this endpoint.')
             raw = json.loads(self.rfile.read(length))
             if not isinstance(raw, dict):
                 raise ValueError('Expected a JSON object.')
@@ -132,6 +142,18 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.store.save_discovery_config(raw)
             elif self.path == '/api/discovery/run':
                 result = self.server.discovery.trigger()
+            elif self.path == '/api/email/settings':
+                result = self.server.store.save_email_settings(raw)
+            elif self.path == '/api/email/check':
+                result = self.server.email.trigger()
+            elif self.path == '/api/email/import':
+                result = self.server.store.import_email(decode_upload(raw), raw.get('filename', ''))
+            elif self.path.startswith('/api/email/events/'):
+                parts = self.path.strip('/').split('/')
+                if len(parts) != 5 or parts[4] != 'review':
+                    self.reply(404, {'error': 'Email review route not found.'})
+                    return
+                result = self.server.store.review_email_event(int(parts[3]), raw)
             elif self.path == '/api/jobs':
                 result = self.server.store.save_job(raw)
             else:
@@ -169,6 +191,7 @@ def main():
     print(f'Local dashboard: {server.origin}\nPrivate data: {store.directory}\nApplication submissions and employer messages: disabled. Ctrl+C to stop.', flush=True)
     try:
         server.discovery.start()
+        server.email.start()
         server.serve_forever()
     except KeyboardInterrupt:
         pass

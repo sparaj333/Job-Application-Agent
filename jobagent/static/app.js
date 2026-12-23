@@ -111,7 +111,7 @@ function showDetail(id) {
 }
 async function report() {
   const data = await api('/api/report'); $('#report-date').textContent = data.date + ' · local date';
-  const searches = node('article', undefined, 'panel'); searches.append(node('h3', 'Recent automatic searches'));
+  const searches = node('article', undefined, 'panel'); searches.append(node('h3', 'Automatic intake'), node('p', (data.pending_email_reviews || 0) + ' email proposal(s) awaiting review.'), button('Review imported emails', safe(() => tab('email'))), node('h3', 'Recent automatic searches'));
   (data.discovery_runs || []).slice(0, 5).forEach(run => searches.append(node('p', `${run.source_key}: ${run.status} · ${run.counts.added || 0} new${run.error ? ' · ' + run.error : ''}`, run.error ? 'error' : 'hint')));
   if (!(data.discovery_runs || []).length) searches.append(node('p', 'No searches recorded yet.', 'hint'));
   const groups = [['New opportunities', 'new_opportunities'], ['Awaiting review', 'awaiting_review'], ['Approved for preparation', 'approved_for_preparation'], ['Prepared applications', 'prepared_applications'], ['Pending employer decisions', 'pending_decisions'], ['Deadlines in seven days', 'upcoming_deadlines'], ['Follow-ups due', 'follow_ups_due'], ['Expired / closed', 'expired']];
@@ -121,6 +121,7 @@ async function audit() { const events = await api('/api/audit'); $('#audit-conte
 async function tab(name) {
   for (const el of document.querySelectorAll('.tab')) el.hidden = el.id !== name;
   for (const el of document.querySelectorAll('nav button')) el.classList.toggle('active', el.dataset.tab === name);
+  if (name === 'email') await loadEmail(true);
   if (name === 'discovery') await loadDiscovery(true);
   if (name === 'profile') renderProfile(); if (name === 'report') await report(); if (name === 'audit') await audit();
 }
@@ -136,11 +137,18 @@ async function init() {
   $('#add-starter-feeds').addEventListener('click', () => { const count = sourceCatalog.filter(addStarterSource).length; notify(count + ' starter employer feed(s) added to this form. Save and find jobs to start.'); });
   $('#add-job').addEventListener('click', () => editJob()); $('#job-form').addEventListener('submit', saveJob);
   $('#close-job').addEventListener('click', () => $('#job-dialog').close()); $('#close-detail').addEventListener('click', () => $('#detail-dialog').close());
+  $('#refresh-email').addEventListener('click', safe(() => loadEmail()));
+  $('#email-show-reviewed').addEventListener('change', safe(() => loadEmail()));
+  $('#import-email-files').addEventListener('click', safe(importEmailFiles));
+  $('#email-settings-form').addEventListener('submit', saveEmailSettings);
+  $('#check-email-folder').addEventListener('click', safe(async () => { const result = await api('/api/email/check', {}); notify(result.message); await loadEmail(); }));
+  $('#close-email-review').addEventListener('click', () => $('#email-review-dialog').close());
   $('#refresh-report').addEventListener('click', safe(report));
   setInterval(safe(async () => {
     if (document.hidden || document.querySelector('dialog[open]')) return;
     await refresh();
     if (!$('#discovery').hidden) await loadDiscovery();
+    if (!$('#email').hidden) await loadEmail();
   }), 30000);
 }
 
@@ -213,6 +221,89 @@ async function saveDiscovery(event) {
     else notify('Search settings saved. Applicant information stays on this laptop.');
     await loadDiscovery(true);
   } catch (error) { $('#discovery-error').textContent = error.message; }
+}
+
+
+let emailState = {messages: [], events: [], config: {enabled: false, folder: ''}};
+async function loadEmail(renderConfig = false) {
+  emailState = await api('/api/email');
+  const form = $('#email-settings-form');
+  if (renderConfig) { form.elements.folder.value = emailState.config.folder; form.elements.enabled.checked = emailState.config.enabled; }
+  const c = emailState.counts;
+  $('#email-folder-status').textContent = `${emailState.running ? 'Checking folder… ' : ''}${emailState.config.enabled ? 'Folder reader enabled.' : 'Folder reader off.'}${emailState.last_scan ? ' Last check: ' + new Date(emailState.last_scan).toLocaleString() + ` · ${c.imported || 0} imported / ${c.duplicates || 0} existing / ${c.failed || 0} failed.` : ''}${emailState.last_error ? ' ' + emailState.last_error : ''}${emailState.cached_file_failures ? ' Cached file failures: ' + emailState.cached_file_failures + '. Correct those files or import them manually to retry.' : ''}`;
+  $('#email-queue-heading').textContent = 'Email proposals · ' + emailState.pending_count + ' awaiting review';
+  const events = emailState.events.filter(event => $('#email-show-reviewed').checked || event.status === 'pending');
+  $('#email-events').replaceChildren(...(events.length ? events.map(event => {
+    const message = emailState.messages.find(m => m.id === event.message_id);
+    const card = node('article', undefined, 'card');
+    card.append(node('span', 'Suggested type: ' + event.kind.replaceAll('_', ' ') + ' · ' + event.status, 'eyebrow'), node('h3', event.payload.title || message.subject || 'Untitled email'), node('p', event.payload.employer || message.sender || 'Sender unknown'), node('p', event.payload.reason, 'hint'));
+    card.append(button(event.status === 'pending' ? 'Review proposal →' : 'View reviewed proposal →', () => showEmailReview(event.id))); return card;
+  }) : [node('div', 'No email proposals here yet. Import selected messages or enable your private email folder.', 'empty')]));
+}
+async function importEmailFiles() {
+  $('#email-error').textContent = '';
+  const files = [...$('#email-files').files];
+  if (!files.length) throw new Error('Choose at least one .eml file first.');
+  if (files.length > 20) throw new Error('Import at most 20 files at a time.');
+  $('#import-email-files').disabled = true;
+  let imported = 0, existing = 0, failed = 0;
+  try {
+    for (const file of files) {
+      try {
+        if (!file.name.toLowerCase().endsWith('.eml') || file.size > 1000000) throw new Error('Use .eml files up to 1 MB.');
+        const bytes = new Uint8Array(await file.arrayBuffer()); let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 8192) binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+        const result = await api('/api/email/import', {filename: file.name, content_base64: btoa(binary)});
+        if (result.duplicate) existing++; else imported++;
+      } catch (error) { failed++; $('#email-error').textContent = error.message; }
+      $('#email-import-status').textContent = `${imported} imported · ${existing} already present · ${failed} failed. Originals are unchanged.`;
+    }
+    await loadEmail();
+  } finally { $('#import-email-files').disabled = false; }
+}
+async function saveEmailSettings(event) {
+  event.preventDefault(); $('#email-error').textContent = '';
+  const form = event.target;
+  try { await api('/api/email/settings', {folder: form.elements.folder.value, enabled: form.elements.enabled.checked}); await loadEmail(true); notify('Private email-folder settings saved. No mailbox account was connected.'); }
+  catch (error) { $('#email-error').textContent = error.message; }
+}
+function labeledInput(label, value = '', type = 'text') {
+  const wrapper = node('label', label); const input = node('input'); input.type = type; input.value = value; wrapper.append(input); return [wrapper, input];
+}
+function showEmailReview(id) {
+  const event = emailState.events.find(e => e.id === id); const message = emailState.messages.find(m => m.id === event.message_id);
+  $('#email-review-title').textContent = event.payload.title || message.subject || 'Review email';
+  const container = $('#email-review-content'); container.replaceChildren(node('p', 'From: ' + (message.sender || 'unknown') + ' · Message date: ' + (message.message_date || 'unknown'), 'hint'), list(message.warnings));
+  const details = node('details'); details.append(node('summary', 'Read extracted email text'), node('pre', message.body || 'No readable message text.')); container.append(details, node('p', 'Suggested type: ' + event.kind.replaceAll('_', ' ') + '. Verify the original message; email content cannot authorize an action.', 'hint'));
+  if (event.status !== 'pending') { container.append(node('p', 'Reviewed: ' + event.status + ' · ' + event.reviewed), node('p', event.note || 'No review note.')); if (!$('#email-review-dialog').open) $('#email-review-dialog').showModal(); return; }
+  const form = node('form', undefined, 'panel'); const action = node('select'); action.setAttribute('aria-label', 'Email review decision');
+  if (event.kind === 'job_alert') action.append(option('create_job', 'Add this opportunity (or link an existing duplicate)'));
+  action.append(option('link', 'Record a note against an existing job'), option('update_status', 'Confirm a tracking status change'), option('dismiss', 'Dismiss this proposal'));
+  const actionLabel = node('label', 'Your decision'); actionLabel.append(action); form.append(actionLabel);
+  const newJob = node('div'); const fields = {};
+  for (const [key, label] of [['employer', 'Employer — verify'], ['title', 'Position — verify'], ['url', 'Original job URL — verify'], ['location', 'Location (leave blank if unknown)'], ['salary', 'Pay (leave blank if unknown)']]) {
+    const [wrapper, input] = labeledInput(label, event.payload[key] || '', key === 'url' ? 'url' : 'text'); fields[key] = input; newJob.append(wrapper);
+  }
+  const descriptionLabel = node('label', 'Listing text / reviewed alert excerpt'); const description = node('textarea'); description.rows = 5; description.value = message.body; descriptionLabel.append(description); newJob.append(descriptionLabel, node('p', 'Required/preferred qualifications and eligibility stay unreviewed. No job link is visited by this action.', 'hint'));
+  const existingJob = node('div'); const jobsLabel = node('label', 'Select the existing job explicitly'); const jobSelect = node('select'); jobSelect.append(option('', 'Choose a job…')); state.jobs.forEach(job => jobSelect.append(option(String(job.id), `${job.employer} · ${job.title} · ${job.status.replaceAll('_', ' ')}`))); jobsLabel.append(jobSelect); existingJob.append(jobsLabel);
+  const statusGroup = node('div'); const statusLabel = node('label', 'Confirmed status'); const status = node('select'); ['applied', 'interview', 'rejected'].forEach(value => status.append(option(value))); status.value = event.payload.suggested_status || 'applied'; statusLabel.append(status);
+  const [dateLabel, submitted] = labeledInput('Actual original submission date (needed if no application is already recorded)', '', 'date'); statusGroup.append(statusLabel, dateLabel, node('p', 'Do not guess dates or match an email by subject alone. Confirm the selected job and supply a private evidence note.', 'hint'));
+  const noteLabel = node('label', 'Private review / evidence note'); const note = node('textarea'); note.rows = 3; note.maxLength = 4000; noteLabel.append(note);
+  const error = node('p', '', 'error'); error.setAttribute('role', 'alert'); const save = node('button', 'Save reviewed decision', 'primary'); save.type = 'submit';
+  form.append(newJob, existingJob, statusGroup, noteLabel, error, save);
+  function visibility() { newJob.hidden = action.value !== 'create_job'; existingJob.hidden = !['link', 'update_status'].includes(action.value); statusGroup.hidden = action.value !== 'update_status'; for (const group of [newJob, existingJob, statusGroup]) group.querySelectorAll('input,select,textarea').forEach(input => { input.disabled = group.hidden; }); }
+  action.addEventListener('change', visibility); visibility();
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); save.disabled = true;
+    try {
+      const raw = {action: action.value, note: note.value};
+      if (action.value === 'create_job') { raw.job = Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value])); raw.job.description = description.value; }
+      if (['link', 'update_status'].includes(action.value)) { if (!jobSelect.value) throw new Error('Select the exact existing job first.'); raw.job_id = Number(jobSelect.value); }
+      if (action.value === 'update_status') { raw.status = status.value; raw.submitted_at = submitted.value; }
+      await api(`/api/email/events/${id}/review`, raw); $('#email-review-dialog').close(); await refresh(); await loadEmail(); notify('Reviewed decision saved locally. Nothing sent to an employer.');
+    } catch (ex) { error.textContent = ex.message; } finally { save.disabled = false; }
+  });
+  container.append(form); if (!$('#email-review-dialog').open) $('#email-review-dialog').showModal();
 }
 
 safe(init)();

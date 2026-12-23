@@ -121,7 +121,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(os.stat(reopened.path).st_mode & 0o777, 0o600)
         self.assertEqual(os.stat(reopened.directory).st_mode & 0o777, 0o700)
         with reopened.connect() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 3)
 
     def test_private_data_rejected_inside_project(self):
         with self.assertRaisesRegex(ValueError, 'outside'):
@@ -315,6 +315,20 @@ class HTTPTests(unittest.TestCase):
         from jobagent.discovery import DEFAULT_CONFIG
         self.assertEqual(self.request('POST', '/api/discovery/settings', DEFAULT_CONFIG)[0], 200)
 
+    def test_email_routes_require_session_csrf_and_explicit_review(self):
+        import base64
+        from test_mail_intake import mail
+        self.login()
+        self.assertEqual(self.request('GET', '/api/email')[0], 200)
+        self.assertEqual(self.request('POST', '/api/email/check', {})[0], 400)
+        raw = {'content_base64': base64.b64encode(mail()).decode(), 'filename': 'synthetic.eml'}
+        self.assertEqual(self.request('POST', '/api/email/import', raw, {'X-CSRF-Token': ''})[0], 403)
+        self.assertEqual(self.request('POST', '/api/email/import', raw)[0], 200)
+        self.assertEqual(self.store.jobs(), [])
+        event = self.store.email_state()['events'][0]
+        self.assertEqual(self.request('POST', f"/api/email/events/{event['id']}/review", {'action': 'dismiss'})[0], 200)
+        self.assertEqual(self.store.pending_email_count(), 0)
+
     def test_complete_offline_workflow_and_no_submission(self):
         self.login()
         self.assertEqual(self.request('POST', '/api/profile', profile())[0], 200)
@@ -343,6 +357,8 @@ class InMemoryHTTPTests(HTTPTests):
                                       authority='127.0.0.1:8765', origin='http://127.0.0.1:8765')
         from jobagent.discovery import DiscoveryService
         self.server.discovery = DiscoveryService(self.store)
+        from jobagent.mail_intake import EmailWatcher
+        self.server.email = EmailWatcher(self.store)
         self.cookie = ''
         self.csrf = ''
 
