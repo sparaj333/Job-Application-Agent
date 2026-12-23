@@ -60,6 +60,7 @@ def validate_profile(raw):
                'locations': lines(raw.get('locations', [])), 'private_notes': text(raw.get('private_notes', '')),
                'work_authorization': choice(raw.get('work_authorization', 'unknown'), ('yes', 'no', 'unknown')),
                'authorization_expires': day(raw.get('authorization_expires', '')),
+               'authorization_no_expiry': boolean(raw.get('authorization_no_expiry', False)),
                'authorization_evidence': text(raw.get('authorization_evidence', ''), 2000),
                'identity_confirmed': boolean(raw.get('identity_confirmed', False)), 'facts': []}
     facts = raw.get('facts', [])
@@ -77,6 +78,8 @@ def validate_profile(raw):
         if fact['shareable'] and not fact['verified']:
             raise ValueError('Only verified facts can be allowed in application drafts.')
         profile['facts'].append(fact)
+    if profile['authorization_no_expiry'] and (profile['work_authorization'] != 'yes' or profile['authorization_expires'] or not profile['authorization_evidence']):
+        raise ValueError('A confirmed no-expiry record requires current authorization, private evidence, and an empty expiry-date field. Do not select both options.')
     if profile['identity_confirmed'] and (not profile['name'] or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', profile['email'])):
         raise ValueError('Confirm your name and a valid contact email before marking identity details confirmed.')
     if profile['work_authorization'] != 'unknown' and not profile['authorization_evidence']:

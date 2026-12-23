@@ -36,3 +36,7 @@ With synthetic profile data, confirm identity/contact and allow specific verifie
 ## Reminders and saved-report acceptance (schema 5)
 
 Create a synthetic local reminder due today, mark it done, reopen/snooze it, and confirm the live due list follows its state without changing application approvals. Save today's snapshot; add/change a job/task, then confirm the saved snapshot remains unchanged while the live report reflects the changes. Enable a local-time schedule and verify one-per-date behavior across app restart. No employer message may be sent. See [REMINDERS_REPORTS.md](REMINDERS_REPORTS.md).
+
+## Explicit authorization-record choice
+
+With synthetic profile data only, leave the validity date blank and no-expiry unchecked; screening must request confirmation. A no-expiry choice needs an explicit current-authorization answer and private attestation, with no date selected. Conflicting date/flag or missing evidence must be rejected. Changing the record invalidates local package approvals. No setting may infer export-control eligibility.

@@ -36,8 +36,8 @@ def screen(profile, job, today=None):
         questions.append('Confirm current employment authorization privately; do not guess application answers.')
     elif auth_date and auth_date < str(today):
         questions.append('Recorded authorization date has passed; confirm current authorization.')
-    elif not auth_date:
-        questions.append('Confirm the current authorization validity date or record an evidence-backed exemption.')
+    elif not auth_date and not profile.get('authorization_no_expiry', False):
+        questions.append('Confirm the current authorization validity date, or explicitly verify and document a no-expiry authorization record in the profile.')
     flags = EXPORT.findall(job.get('description', '') + ' ' + ' '.join(job.get('mandatory', []) + job.get('preferred', [])))
     export = job.get('export_review', 'unknown')
     if export == 'unknown':

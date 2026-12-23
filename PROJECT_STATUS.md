@@ -191,6 +191,8 @@ API reads require the local browser session. Mutations also require the expected
 
 ## Screening and review rules
 
+The profile supports an optional `authorization_no_expiry` boolean, default false. It is accepted only with explicitly confirmed current authorization, private evidence, and an empty expiry-date field; date and no-expiry cannot be selected together. This records the user’s verified assertion, never a conclusion inferred from an EAD, document name, or private note. Listing-specific export/citizenship/clearance review remains independent. Existing profile records are unchanged until the owner edits/saves them.
+
 1. Normalize verified fact values and requirements by case and whitespace. Only exact matching claims support a requirement. Evidence is supplied/attested by the user; the program does not verify source documents.
 2. Preferred gaps do not disqualify applicants. Unsupported mandatory requirements generally result in a stretch when no other confirmation questions remain.
 3. Missing verified facts, full listing text, requirement review, location, current authorization confirmation/validity, or unresolved listing-specific eligibility produce confirmation questions. The classification label includes general incomplete-evidence checks as well as legal eligibility checks.
@@ -215,7 +217,7 @@ Most recent completed suite run in the development environment: **2026-12-23**, 
 
 | Check | Result | Limit |
 | --- | --- | --- |
-| Python tests | 136 discovered; 126 passed, 10 explicitly skipped, 0 failures/errors | Ten real localhost HTTP tests could not create sockets in the development sandbox |
+| Python tests | 141 discovered; 131 passed, 10 explicitly skipped, 0 failures/errors | Ten real localhost HTTP tests could not create sockets in the development sandbox |
 | In-memory HTTP workflow | Passed as part of the suite | Exercises request parsing/routes/protections without a real listening socket |
 | Public-feed discovery | Passed synthetic adapter, transport, import, duplicate-preservation, source interval, scheduler, failure, and v1-to-v2 migration tests | Live provider/network/browser checks remain unverified |
 | Local email intake | Synthetic MIME, duplicate-message/job, approval/dismissal, atomic tracking, folder failure/cache, route, and schema-2-to-3 checks passed | No online mailbox connection or full browser acceptance |
@@ -232,7 +234,7 @@ A skipped test is not a passed test. Run all tests and complete the local accept
 
 - Discovery is limited to Remotive and configured Greenhouse/global Lever boards; the starter set has two employer sources. Live Gmail synchronization, broad job-board search, rich PDF/DOCX generation and submissions remain absent; local .eml intake is available. Do not present other manual source labels as integrations.
 - Exact qualification matching misses paraphrases, degrees with alternate names, compound requirements, and implicit experience. User review is essential.
-- The authorization form expects a validity date. Screening mentions an evidence-backed exemption, but there is currently no exemption field or implemented way for that wording to clear the date check. This is a known UI/rule inconsistency, not an instruction to invent an expiry date.
+- Authorization validity is an explicit private record: supply a date, or deliberately confirm a no-fixed-expiry record with evidence. Neither option is inferred from document names/notes or treated as export-control person status. Missing/unknown records still require confirmation.
 - Duplicate protection is conservative and incomplete: changing employer names, missing/inconsistent requisition IDs, or different representations of the same role can bypass identity matching. Separate reposts without IDs can also be flagged as duplicates. No fuzzy or cross-provider identity resolution exists.
 - Public feeds supply published postings but do not certify current availability. Saved descriptions are not refreshed/merged on repeat sightings, and absent jobs are not assumed closed. The live report refreshes on demand, daily snapshots have an opt-in in-process schedule, and prepared applications count only fresh approved local packages. Public-feed discovery and the optional local email-folder reader also have in-process schedulers. None runs while the app/laptop is off.
 - Form/status validation is not a complete state machine. Manual mistakes and unusual recruiting sequences need review. There is no dedicated UI to correct a previously recorded submission date, delete/export records or email messages, or reconcile two databases.
@@ -254,7 +256,7 @@ Future connectors must use documented, permitted APIs/workflows. Do not bypass C
 ## Suggested next development sequence
 
 1. Complete real localhost HTTP, public-feed access, and browser acceptance on Ubuntu; keep results private and update this status summary.
-2. Resolve the authorization-expiry wording/field inconsistency using explicit, evidence-backed profile choices. Do not guess legal answers or broaden legal conclusions.
+2. Complete laptop acceptance for explicit authorization-record choices and local package approvals. Do not guess legal answers or broaden eligibility conclusions.
 3. Decide the primary working Git checkout, verify clean source-only commits, and add lightweight CI using synthetic fixtures. Choose a license if external reuse is intended.
 4. Expand employer coverage and implement Phase 2C live read-only mailbox authorization with secure OAuth storage and user-selected labels/date bounds. Reuse the existing private email-proposal review queue and add provider-message idempotency. Local .eml export/import remains a supported offline path.
 5. Extend Phase 3 with richer verified-fact tailoring, interoperable document formats, and reviewed provider adapters while retaining immutable revisions and exact-content local approval.

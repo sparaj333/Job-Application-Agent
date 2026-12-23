@@ -55,7 +55,7 @@ function renderProfile() {
   $('#facts').replaceChildren(); state.profile.facts.forEach(addFact);
 }
 async function saveProfile(event) {
-  event.preventDefault(); const raw = Object.fromEntries(new FormData(event.target)); raw.locations = split(raw.locations); raw.identity_confirmed = event.target.elements.identity_confirmed.checked;
+  event.preventDefault(); const raw = Object.fromEntries(new FormData(event.target)); raw.locations = split(raw.locations); raw.identity_confirmed = event.target.elements.identity_confirmed.checked; raw.authorization_no_expiry = event.target.elements.authorization_no_expiry.checked;
   raw.facts = [...document.querySelectorAll('.fact-row')].map(row => { const [category, value, evidence] = row.querySelectorAll('select,input:not([type=checkbox])'); return {category: category.value, value: value.value, evidence: evidence.value, verified: row.querySelectorAll('[type=checkbox]')[0].checked, shareable: row.querySelectorAll('[type=checkbox]')[1].checked}; });
   await api('/api/profile', raw); await refresh(); notify('Profile saved. Any preparation approvals now require a new review.');
 }

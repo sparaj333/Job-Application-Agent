@@ -49,7 +49,7 @@ Starter employer cards are opt-in; title expansions suggest roles, never
 establish qualifications or add applicant skills. Other source labels and
 preparation approval must not be presented as working integrations or submissions.
 
-The latest documented suite run had 136 tests: 126 passed and 10 real localhost
+The latest documented suite run had 141 tests: 131 passed and 10 real localhost
 HTTP tests were skipped because the development environment blocked sockets.
 The dashboard was shown loading in an owner-provided screenshot; full browser
 acceptance and native Windows remain unverified. Re-run appropriate checks
@@ -74,8 +74,8 @@ logs are at ~/.local/state/job-agent/logs/. GitHub syncs code, not that data.
 Do not change or reset those records while developing.
 
 Review the known limitations in PROJECT_STATUS.md, especially exact matching,
-manual eligibility conclusions, the missing authorization-expiry exemption
-field, incomplete duplicate resolution, and the local-only security model.
+manual eligibility conclusions, explicit evidence-backed authorization date/no-expiry
+choices, incomplete duplicate resolution, and the local-only security model.
 Make small, reviewable changes; test the changed behavior; update README,
 PROJECT_STATUS.md, and the source packaging allowlist when files change.
 
