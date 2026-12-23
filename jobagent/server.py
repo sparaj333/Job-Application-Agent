@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 from .store import SOURCES, STATUSES, Store
 from .discovery import DiscoveryService
 from .mail_intake import EmailWatcher, decode_upload
+from .reminders import ReportScheduler
 
 STATIC = Path(__file__).parent / 'static'
 MAX_BODY = 256_000
@@ -22,6 +23,7 @@ class LocalServer(ThreadingHTTPServer):
         self.store = store
         self.discovery = DiscoveryService(store)
         self.email = EmailWatcher(store)
+        self.reports = ReportScheduler(store)
         self.session = secrets.token_urlsafe(32)
         self.csrf = secrets.token_urlsafe(32)
         super().__init__(('127.0.0.1', port), Handler)
@@ -31,6 +33,7 @@ class LocalServer(ThreadingHTTPServer):
     def server_close(self):
         self.discovery.stop()
         self.email.stop()
+        self.reports.stop()
         super().server_close()
 
 class Handler(BaseHTTPRequestHandler):
@@ -136,6 +139,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(404, {'error': 'Package not found.'})
             except sqlite3.Error:
                 self.reply(503, {'error': 'Local package storage unavailable.'})
+        elif self.path == '/api/reminders':
+            self.server.store.record_access(self.path)
+            self.reply(200, self.server.store.reminders())
+        elif self.path == '/api/reports':
+            self.server.store.record_access(self.path)
+            self.reply(200, self.server.store.digest_state())
+        elif self.path.startswith('/api/reports/'):
+            try:
+                parts = self.path.strip('/').split('/')
+                if len(parts) not in (3,4) or (len(parts) == 4 and parts[3] != 'download'):
+                    raise LookupError('Report route not found.')
+                report = self.server.store.saved_report(int(parts[2]))
+                if len(parts) == 4:
+                    self.reply(200,report['body'].encode('utf-8'),'text/markdown; charset=utf-8',download='daily-report-'+report['report_date']+'.md')
+                else:
+                    self.reply(200,report)
+            except ValueError:
+                self.reply(400, {'error':'Invalid saved report ID.'})
+            except LookupError:
+                self.reply(404, {'error':'Saved report not found.'})
+            except sqlite3.Error:
+                self.reply(503, {'error':'Local report storage unavailable.'})
         elif self.path == '/api/report':
             self.server.store.record_access(self.path)
             self.reply(200, self.server.store.report())
@@ -187,6 +212,18 @@ class Handler(BaseHTTPRequestHandler):
                 package_id = int(parts[2])
                 result = (self.server.store.edit_package(package_id, raw) if parts[3] == 'edit'
                           else self.server.store.approve_package(package_id, raw))
+            elif self.path == '/api/reminders':
+                result = self.server.store.create_reminder(raw)
+            elif self.path.startswith('/api/reminders/'):
+                parts = self.path.strip('/').split('/')
+                if len(parts) != 4 or parts[3] != 'action':
+                    self.reply(404, {'error':'Local reminder action not found.'})
+                    return
+                result = self.server.store.update_reminder(int(parts[2]),raw)
+            elif self.path == '/api/reports/settings':
+                result = self.server.store.save_digest_settings(raw)
+            elif self.path == '/api/reports/save':
+                result = self.server.store.archive_report()
             elif self.path == '/api/jobs':
                 result = self.server.store.save_job(raw)
             else:
@@ -226,6 +263,7 @@ def main():
     try:
         server.discovery.start()
         server.email.start()
+        server.reports.start()
         server.serve_forever()
     except KeyboardInterrupt:
         pass

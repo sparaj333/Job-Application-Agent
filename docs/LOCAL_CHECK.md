@@ -32,3 +32,7 @@ Use synthetic messages and disposable data first. In Email inbox, import a small
 ## Local application draft acceptance (schema 4)
 
 With synthetic profile data, confirm identity/contact and allow specific verified facts for drafts. Generate a package, verify private evidence/unshared facts are absent from documents, and add an unanswered eligibility question. Approval must remain blocked until a verified answer, private evidence, confirmation, and separate text-disclosure consent are saved. Save edits as a new revision; an old tab/revision must not approve/download the new content. Approve the saved exact revision with a note, download Markdown, then edit a profile fact and confirm approval is stale and downloads are blocked. Confirm no submission occurs and an already recorded application cannot generate duplicate packages. See [APPLICATION_DRAFTS.md](APPLICATION_DRAFTS.md).
+
+## Reminders and saved-report acceptance (schema 5)
+
+Create a synthetic local reminder due today, mark it done, reopen/snooze it, and confirm the live due list follows its state without changing application approvals. Save today's snapshot; add/change a job/task, then confirm the saved snapshot remains unchanged while the live report reflects the changes. Enable a local-time schedule and verify one-per-date behavior across app restart. No employer message may be sent. See [REMINDERS_REPORTS.md](REMINDERS_REPORTS.md).

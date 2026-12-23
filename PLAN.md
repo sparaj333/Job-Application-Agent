@@ -41,7 +41,12 @@ Acceptance: offline profile → job → screening → review → tracking/report
 - Resume/letter exports, per-claim traceability, revision history, content preview, explicit approval tied to exact document versions and destination. Sensitive disclosure requires separate explicit consent.
 - Invalidate approvals when profile, listing, answers, or documents change.
 
-## Phase 4 — permitted assistance (future increment)
+## Phase 4A — local reminders and report snapshots (implemented; laptop acceptance pending)
+- Applicant-controlled task dates, completion/dismiss/reopen/snooze, duplicate/stale-update checks. No automatic employer contact or application-status changes.
+- Opt-in local-time daily snapshot schedule while the app is running, restart-safe one-per-date storage, current live report alongside historical snapshots, private Markdown downloads.
+- Schema-5 additive migration preserving previous records and draft approvals; synthetic task/schedule/privacy/history/route/migration checks.
+
+## Phase 4B — permitted external application assistance (future increment)
 - Per-source policy and API review at implementation time. Prefer official application links and user-completed forms; integration only when documented as permitted.
 - Submission remains disabled until integration tests pass and user enables that specific connector. Enforce one-use approval bound to destination and exact payload; duplicate submission lock and idempotency.
 - OAuth/OS keyring, no CAPTCHA or access-control bypass. Employer communications require separate reviewed approval. EAD does not establish export eligibility.

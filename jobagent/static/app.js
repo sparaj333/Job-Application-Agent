@@ -113,8 +113,8 @@ function showDetail(id) {
   if (!$('#detail-dialog').open) $('#detail-dialog').showModal();
 }
 async function report() {
-  const data = await api('/api/report'); $('#report-date').textContent = data.date + ' · local date';
-  const searches = node('article', undefined, 'panel'); searches.append(node('h3', 'Automatic intake'), node('p', (data.pending_email_reviews || 0) + ' email proposal(s) awaiting review.'), button('Review imported emails', safe(() => tab('email'))), node('h3', 'Recent automatic searches'));
+  const data = await api('/api/report'); await loadReportSchedule(true); $('#report-date').textContent = data.date + ' · local date';
+  const searches = node('article', undefined, 'panel'); searches.append(node('h3', 'Automatic intake'), node('p', (data.pending_email_reviews || 0) + ' email proposal(s) awaiting review.'), button('Review imported emails', safe(() => tab('email'))), node('p', (data.reminder_tasks_due || []).length + ' local reminder task(s) due.'), button('Review local reminders', safe(() => tab('reminders'))), node('h3', 'Recent automatic searches'));
   (data.discovery_runs || []).slice(0, 5).forEach(run => searches.append(node('p', `${run.source_key}: ${run.status} · ${run.counts.added || 0} new${run.error ? ' · ' + run.error : ''}`, run.error ? 'error' : 'hint')));
   if (!(data.discovery_runs || []).length) searches.append(node('p', 'No searches recorded yet.', 'hint'));
   const groups = [['New opportunities', 'new_opportunities'], ['Awaiting review', 'awaiting_review'], ['Approved for preparation', 'approved_for_preparation'], ['Prepared applications', 'prepared_applications'], ['Pending employer decisions', 'pending_decisions'], ['Deadlines in seven days', 'upcoming_deadlines'], ['Follow-ups due', 'follow_ups_due'], ['Expired / closed', 'expired']];
@@ -124,6 +124,7 @@ async function audit() { const events = await api('/api/audit'); $('#audit-conte
 async function tab(name) {
   for (const el of document.querySelectorAll('.tab')) el.hidden = el.id !== name;
   for (const el of document.querySelectorAll('nav button')) el.classList.toggle('active', el.dataset.tab === name);
+  if (name === 'reminders') await loadReminders(true);
   if (name === 'packages') await loadPackages(true);
   if (name === 'email') await loadEmail(true);
   if (name === 'discovery') await loadDiscovery(true);
@@ -141,6 +142,12 @@ async function init() {
   $('#add-starter-feeds').addEventListener('click', () => { const count = sourceCatalog.filter(addStarterSource).length; notify(count + ' starter employer feed(s) added to this form. Save and find jobs to start.'); });
   $('#add-job').addEventListener('click', () => editJob()); $('#job-form').addEventListener('submit', saveJob);
   $('#close-job').addEventListener('click', () => $('#job-dialog').close()); $('#close-detail').addEventListener('click', () => $('#detail-dialog').close());
+  $('#refresh-reminders').addEventListener('click', safe(() => loadReminders()));
+  $('#show-completed-reminders').addEventListener('change', safe(() => loadReminders()));
+  $('#reminder-form').addEventListener('submit', saveReminder);
+  $('#report-schedule-form').addEventListener('submit', saveReportSchedule);
+  $('#save-report-now').addEventListener('click', safe(async () => { const result = await api('/api/reports/save', {}); await loadReportSchedule(); await showSavedReport(result.id); }));
+  $('#close-saved-report').addEventListener('click', () => $('#saved-report-dialog').close());
   $('#refresh-packages').addEventListener('click', safe(() => loadPackages()));
   $('#close-package').addEventListener('click', () => $('#package-dialog').close());
   $('#prepare-form').addEventListener('submit', async event => { event.preventDefault(); $('#prepare-error').textContent = ''; try { const id = Number($('#prepare-job').value); if (!id) throw new Error('Choose an opportunity first.'); const pkg = await api(`/api/jobs/${id}/prepare`, {}); await loadPackages(); await showPackage(pkg.id); } catch (error) { $('#prepare-error').textContent = error.message; } });
@@ -157,6 +164,7 @@ async function init() {
     if (!$('#discovery').hidden) await loadDiscovery();
     if (!$('#email').hidden) await loadEmail();
     if (!$('#packages').hidden) await loadPackages();
+    if (!$('#reminders').hidden) await loadReminders();
   }), 30000);
 }
 
@@ -369,6 +377,46 @@ async function showPackage(id) {
   if (pkg.effective_status === 'approved') { for (const [kind, label] of [['resume', 'Download resume'], ['cover_letter', 'Download cover letter'], ['answers', 'Download screening answers']]) { const link = node('a', label); link.href = `/api/packages/${id}/download?kind=${kind}`; downloads.append(link); } }
   const history = node('details'); history.append(node('summary', 'Revision history')); pkg.history.forEach(rev => history.append(button(`Revision ${rev.revision} · ${rev.status}`, safe(() => showPackage(rev.id)))));
   container.append(editing, approval, downloads, history); if (!$('#package-dialog').open) $('#package-dialog').showModal();
+}
+
+
+async function loadReminders(renderChoices = false) {
+  const tasks = await api('/api/reminders');
+  if (renderChoices) $('#reminder-job').replaceChildren(option('', 'Choose a job…'), ...state.jobs.map(job => option(String(job.id), `${job.employer} · ${job.title}`)));
+  const shown = tasks.filter(task => $('#show-completed-reminders').checked || task.status === 'open');
+  $('#reminder-tasks').replaceChildren(...(shown.length ? shown.map(task => {
+    const card = node('article', undefined, 'card'); card.append(node('span', task.status + ' · ' + task.due_date + (task.overdue ? ' · overdue' : ''), 'eyebrow'), node('h3', task.title), node('p', task.employer + ' · ' + task.position), node('p', task.notes, 'hint'));
+    const error = node('p', '', 'error'); error.setAttribute('role', 'alert');
+    async function act(action, due = '') { try { await api(`/api/reminders/${task.id}/action`, {action, revision: task.revision, due_date: due}); await loadReminders(); } catch (e) { error.textContent = e.message; } }
+    const actions = node('div', undefined, 'actions');
+    if (task.status === 'open') actions.append(button('Mark done', () => act('done')), button('Dismiss', () => act('dismissed')));
+    else actions.append(button('Reopen task', () => act('open')));
+    const [dateLabel, date] = labeledInput('Snooze until', '', 'date');
+    card.append(actions, dateLabel, button('Snooze', () => act('snooze', date.value)), error); return card;
+  }) : [node('div', 'No local reminder tasks here. Create a task with a date above.', 'empty')]));
+}
+async function saveReminder(event) {
+  event.preventDefault(); $('#reminder-error').textContent = '';
+  try { const form = event.target; if (!$('#reminder-job').value) throw new Error('Choose a job first.'); const result = await api('/api/reminders', {job_id: Number($('#reminder-job').value), title: form.elements.title.value, due_date: form.elements.due_date.value, notes: form.elements.notes.value}); await loadReminders(); notify(result.duplicate ? 'That local reminder already exists; no duplicate was created.' : 'Local reminder saved. No employer message was scheduled.'); }
+  catch (error) { $('#reminder-error').textContent = error.message; }
+}
+async function loadReportSchedule(renderConfig = false) {
+  const data = await api('/api/reports');
+  if (renderConfig) { $('#report-schedule-form').elements.enabled.checked = data.config.enabled; $('#report-schedule-form').elements.time.value = data.config.time; }
+  $('#saved-reports').replaceChildren(node('h3', 'Saved private snapshots'));
+  if (!data.reports.length) $('#saved-reports').append(node('p', 'No snapshots saved yet.', 'hint'));
+  data.reports.forEach(item => $('#saved-reports').append(button(item.report_date + ' · ' + new Date(item.generated).toLocaleString(), safe(() => showSavedReport(item.id)))));
+}
+async function saveReportSchedule(event) {
+  event.preventDefault(); $('#report-schedule-error').textContent = '';
+  try { const form = event.target; await api('/api/reports/settings', {enabled: form.elements.enabled.checked, time: form.elements.time.value}); await loadReportSchedule(); notify('Local daily-report schedule saved. Keep the app running for scheduled checks.'); }
+  catch (error) { $('#report-schedule-error').textContent = error.message; }
+}
+async function showSavedReport(id) {
+  const report = await api(`/api/reports/${id}`); $('#saved-report-title').textContent = 'Daily snapshot · ' + report.report_date;
+  const link = node('a', 'Download this private Markdown snapshot'); link.href = `/api/reports/${id}/download`;
+  $('#saved-report-content').replaceChildren(node('p', 'Saved ' + new Date(report.generated).toLocaleString() + '. Later changes are shown in the live report.', 'hint'), node('pre', report.body), link);
+  if (!$('#saved-report-dialog').open) $('#saved-report-dialog').showModal();
 }
 
 safe(init)();

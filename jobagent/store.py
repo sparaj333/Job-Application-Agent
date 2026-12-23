@@ -117,7 +117,7 @@ class Store:
         self.path.chmod(0o600)
         with self.connect() as db:
             version = db.execute('PRAGMA user_version').fetchone()[0]
-            if version > 4:
+            if version > 5:
                 raise ValueError('Database schema is newer than this application.')
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS profile (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL, updated TEXT NOT NULL);
@@ -191,9 +191,27 @@ class Store:
                 CREATE TRIGGER IF NOT EXISTS package_content_immutable
                   BEFORE UPDATE OF body,profile_stamp,job_stamp,revision,job_id ON application_packages
                   BEGIN SELECT RAISE(ABORT, 'Package revisions are immutable'); END;
-                PRAGMA user_version=4;
                 COMMIT;
             ''')
+            db.executescript('''
+                BEGIN IMMEDIATE;
+                CREATE TABLE IF NOT EXISTS reminder_tasks (
+                  id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id),
+                  title TEXT NOT NULL, due_date TEXT NOT NULL, notes TEXT NOT NULL,
+                  status TEXT NOT NULL DEFAULT 'open', revision INTEGER NOT NULL DEFAULT 1,
+                  created TEXT NOT NULL, updated TEXT NOT NULL,
+                  UNIQUE(job_id,title,due_date));
+                CREATE TABLE IF NOT EXISTS digest_settings (
+                  id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS daily_reports (
+                  id INTEGER PRIMARY KEY, report_date TEXT NOT NULL UNIQUE,
+                  generated TEXT NOT NULL, body TEXT NOT NULL);
+                PRAGMA user_version=5;
+                COMMIT;
+            ''')
+            if not db.execute('SELECT 1 FROM digest_settings').fetchone():
+                from .reminders import DEFAULT_DIGEST_SETTINGS
+                db.execute('INSERT INTO digest_settings VALUES(1,?)', (json.dumps(DEFAULT_DIGEST_SETTINGS),))
             if not db.execute('SELECT 1 FROM email_settings').fetchone():
                 from .mail_intake import DEFAULT_EMAIL_SETTINGS
                 db.execute('INSERT INTO email_settings(id,body) VALUES(1,?)', (json.dumps(DEFAULT_EMAIL_SETTINGS),))
@@ -343,7 +361,7 @@ class Store:
         today = str(date.today())
         active = [j for j in jobs if j['status'] not in ('withdrawn', 'rejected', 'offer')]
         approved_jobs = {p['job_id'] for p in self.package_queue() if p['effective_status'] == 'approved'}
-        return {'date': today, 'pending_email_reviews': self.pending_email_count(), 'discovery_runs': self.discovery_state()['runs'][:10], 'new_opportunities': [j for j in jobs if str(datetime.fromisoformat(j['created']).astimezone().date()) == today],
+        return {'date': today, 'reminder_tasks_due': [task for task in self.reminders() if task['status'] == 'open' and task['due_date'] <= today], 'pending_email_reviews': self.pending_email_count(), 'discovery_runs': self.discovery_state()['runs'][:10], 'new_opportunities': [j for j in jobs if str(datetime.fromisoformat(j['created']).astimezone().date()) == today],
                 'prepared_applications': [j for j in jobs if j['id'] in approved_jobs],
                 'preparation_note': 'Counts include only current approved local packages; no application has been sent by this app.',
                 'awaiting_review': [j for j in active if j['status'] == 'awaiting_review'],
@@ -559,7 +577,7 @@ class Store:
     def _package_expect(raw, revision):
         supplied = raw.get('revision')
         if isinstance(supplied, bool) or not isinstance(supplied, int) or supplied != revision:
-            raise ValueError('This revision changed. Reload the latest draft before editing or approving.')
+            raise ValueError('This record changed. Reload it before editing or approving.')
 
     def _package_sources(self, db, job_id):
         profile = db.execute('SELECT * FROM profile WHERE id=1').fetchone()
@@ -686,3 +704,87 @@ class Store:
             content = exported(package['body'], kind)
             self.audit(db, 'package_downloaded_locally', 'package', package_id, kind)
             return content, f"{kind}-job-{row['job_id']}-revision-{row['revision']}.md"
+
+    def reminders(self):
+        with self.connect() as db:
+            result = []
+            for row in db.execute("SELECT r.*,j.body AS job_body FROM reminder_tasks r JOIN jobs j ON j.id=r.job_id ORDER BY CASE WHEN r.status='open' THEN 0 ELSE 1 END,r.due_date,r.id"):
+                task = dict(row)
+                job = json.loads(task.pop('job_body'))
+                task.update(employer=job['employer'], position=job['title'], overdue=task['status']=='open' and task['due_date'] < str(date.today()))
+                result.append(task)
+            return result
+
+    def create_reminder(self, raw):
+        job_id = raw.get('job_id')
+        if isinstance(job_id, bool) or not isinstance(job_id, int):
+            raise ValueError('Select the job for this local reminder.')
+        title = text(raw.get('title',''), 300)
+        due_date = day(raw.get('due_date',''))
+        notes = text(raw.get('notes',''), 3000)
+        if not title or not due_date:
+            raise ValueError('A local reminder needs a title and due date.')
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if not db.execute('SELECT 1 FROM jobs WHERE id=?', (job_id,)).fetchone():
+                raise LookupError('Job not found.')
+            existing = db.execute('SELECT id FROM reminder_tasks WHERE job_id=? AND title=? AND due_date=?', (job_id,title,due_date)).fetchone()
+            if existing:
+                return {'id':existing['id'], 'duplicate':True}
+            stamp = now()
+            task_id = db.execute('INSERT INTO reminder_tasks(job_id,title,due_date,notes,created,updated) VALUES(?,?,?,?,?,?)', (job_id,title,due_date,notes,stamp,stamp)).lastrowid
+            self.audit(db, 'local_reminder_created', 'reminder', task_id, 'No employer communication scheduled.')
+            return {'id':task_id, 'duplicate':False}
+
+    def update_reminder(self, task_id, raw):
+        action = choice(raw.get('action'), ('done','dismissed','open','snooze'))
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            task = db.execute('SELECT * FROM reminder_tasks WHERE id=?', (task_id,)).fetchone()
+            if not task:
+                raise LookupError('Reminder not found.')
+            self._package_expect(raw,task['revision'])
+            due_date = task['due_date']
+            status = action
+            if action == 'snooze':
+                due_date = day(raw.get('due_date',''))
+                if not due_date or due_date < str(date.today()):
+                    raise ValueError('Choose today or a future date to snooze this reminder.')
+                status = 'open'
+            db.execute('UPDATE reminder_tasks SET status=?,due_date=?,revision=revision+1,updated=? WHERE id=?', (status,due_date,now(),task_id))
+            self.audit(db, 'local_reminder_updated', 'reminder', task_id, action)
+        return {'id':task_id}
+
+    def digest_state(self):
+        with self.connect() as db:
+            config = json.loads(db.execute('SELECT body FROM digest_settings WHERE id=1').fetchone()[0])
+            reports = [dict(row) for row in db.execute('SELECT id,report_date,generated FROM daily_reports ORDER BY report_date DESC LIMIT 30')]
+            return {'config':config,'reports':reports}
+
+    def save_digest_settings(self, raw):
+        from .reminders import validate_digest_settings
+        config = validate_digest_settings(raw)
+        with self.connect() as db:
+            db.execute('UPDATE digest_settings SET body=? WHERE id=1',(json.dumps(config),))
+            self.audit(db, 'daily_report_settings_updated', 'report', 1, 'Local-only schedule updated.')
+        return config
+
+    def archive_report(self):
+        from .reminders import render_report
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            existing = db.execute('SELECT id FROM daily_reports WHERE report_date=?',(str(date.today()),)).fetchone()
+            if existing:
+                return {'id':existing['id'],'duplicate':True}
+            report = self.report()
+            report_id = db.execute('INSERT INTO daily_reports(report_date,generated,body) VALUES(?,?,?)', (report['date'],now(),render_report(report))).lastrowid
+            self.audit(db, 'daily_report_saved_locally', 'report', report_id, report['date'])
+            return {'id':report_id,'duplicate':False}
+
+    def saved_report(self, report_id):
+        with self.connect() as db:
+            row = db.execute('SELECT * FROM daily_reports WHERE id=?',(report_id,)).fetchone()
+            if not row:
+                raise LookupError('Saved report not found.')
+            self.audit(db, 'daily_report_viewed_locally', 'report', report_id)
+            return dict(row)

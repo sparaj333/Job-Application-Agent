@@ -121,7 +121,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(os.stat(reopened.path).st_mode & 0o777, 0o600)
         self.assertEqual(os.stat(reopened.directory).st_mode & 0o777, 0o700)
         with reopened.connect() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 4)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 5)
 
     def test_private_data_rejected_inside_project(self):
         with self.assertRaisesRegex(ValueError, 'outside'):
@@ -348,6 +348,25 @@ class HTTPTests(unittest.TestCase):
         self.assertIn('attachment;', headers['Content-Disposition'])
         self.assertNotIn(b'PRIVATE', body)
         self.assertEqual(self.request('GET', '/api/packages')[0], 200)
+
+    def test_local_reminder_and_report_routes_never_send_messages(self):
+        from datetime import date
+        self.login()
+        _, _, body = self.request('POST', '/api/jobs', listing())
+        job = json.loads(body)
+        task = {'job_id': job['id'], 'title': 'Synthetic local follow-up', 'due_date': str(date.today())}
+        self.assertEqual(self.request('POST', '/api/reminders', task, {'X-CSRF-Token': ''})[0], 403)
+        self.assertEqual(self.request('POST', '/api/reminders', task)[0], 200)
+        self.assertEqual(self.request('GET', '/api/reminders')[0], 200)
+        self.assertEqual(self.request('POST', '/api/reports/settings', {'enabled': True, 'time': '18:00'})[0], 200)
+        code, _, body = self.request('POST', '/api/reports/save', {})
+        self.assertEqual(code, 200)
+        report_id = json.loads(body)['id']
+        code, headers, body = self.request('GET', f'/api/reports/{report_id}/download')
+        self.assertEqual(code, 200)
+        self.assertIn('attachment;', headers['Content-Disposition'])
+        self.assertIn(b'Synthetic local follow', body)
+        self.assertFalse(self.store.job(job['id'])['submitted_at'])
 
     def test_complete_offline_workflow_and_no_submission(self):
         self.login()

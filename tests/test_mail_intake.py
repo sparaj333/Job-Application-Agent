@@ -195,7 +195,7 @@ class MailStoreTests(unittest.TestCase):
         self.assertEqual(reopened.discovery_config(), before)
         self.assertFalse(reopened.email_settings()['enabled'])
         with reopened.connect() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 4)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 5)
 
 
 class FolderWatcherTests(unittest.TestCase):
