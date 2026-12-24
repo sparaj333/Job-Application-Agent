@@ -61,3 +61,8 @@ Owner-reported acceptance for the preceding Word/Setup version: 144 tests passed
 ## Career priority and manual handoff acceptance
 
 Within the same classification/field group, compare Tier I and Tier III service desk titles: Tier I should sort earlier, with explicit badges, while both remain reviewable. Existing imported rows should gain current badges/order after reload without a new network search. For an approved synthetic package, open the application guide; inspect the saved source link/checklist, then return to tracking. Nothing may be submitted or recorded as applied merely by viewing the guide. A stale package or previously recorded submission must block a new handoff. Changing draft text without saving hides the current guide/downloads.
+
+
+## Gmail interpreter readiness
+
+With synthetic configuration, run the dashboard under a Python environment without the optional Gmail libraries: Check Gmail must reject locally before claiming a provider slot. Restart under the configured virtual environment and verify the dependency warning clears. For a previous version's exact missing-library failed run, a readiness-checked manual retry is allowed only when the matching finished run has all-zero counts; the old failure remains in history and the retry is audited. Provider-denial, rate-limit, successful-empty and nonzero-count histories must keep their cooldown. No credentials need to be re-entered merely to change the dashboard's Python interpreter.

@@ -21,6 +21,7 @@ DEFAULT_SETTINGS = {'enabled':False, 'scheduled':False, 'query':'', 'since':'',
                     'interval_minutes':30, 'read_consent':False}
 PAGE_SIZE = 20
 MAX_RESPONSE = 1_500_000
+MISSING_DEPENDENCIES = 'Install the optional Gmail dependencies in a virtual environment first.'
 
 
 class GmailError(ValueError):
@@ -33,6 +34,16 @@ class Cancelled(Exception):
 
 def dependencies_available():
     return all(importlib.util.find_spec(name) is not None for name in ('google_auth_oauthlib','keyring','requests'))
+
+
+def check_dependencies():
+    """Verify imports before claiming a request slot; no credentials or network."""
+    try:
+        import keyring
+        from google_auth_oauthlib.flow import InstalledAppFlow
+        from google.auth.transport.requests import AuthorizedSession
+    except ImportError:
+        raise GmailError(MISSING_DEPENDENCIES) from None
 
 
 def validate_settings(raw):
@@ -95,7 +106,7 @@ class Vault:
                 raise GmailError('A supported OS credential store is required; plaintext, fallback, and chained keyrings are refused.')
             self.backend=backend
         except ImportError:
-            raise GmailError('Install the optional Gmail dependencies in a virtual environment first.') from None
+            raise GmailError(MISSING_DEPENDENCIES) from None
         except GmailError:
             raise
         except Exception:
@@ -143,7 +154,7 @@ class Client:
             self.session=AuthorizedSession(credentials,refresh_timeout=15,max_refresh_attempts=1)
             self.credentials=credentials
         except ImportError:
-            raise GmailError('Install the optional Gmail dependencies in a virtual environment first.') from None
+            raise GmailError(MISSING_DEPENDENCIES) from None
 
     @classmethod
     def from_vault(cls,vault,key):
@@ -195,10 +206,11 @@ def account_from_profile(value):
 
 
 class GmailService:
-    def __init__(self,store,client_factory=None,vault_factory=None):
+    def __init__(self,store,client_factory=None,vault_factory=None,preflight=None):
         self.store=store
         self.client_factory=client_factory or Client.from_vault
         self.vault_factory=vault_factory or Vault
+        self.preflight=preflight or check_dependencies
         self.lock=threading.Lock(); self.stop_event=threading.Event(); self.thread=None
 
     def start(self):
@@ -224,7 +236,12 @@ class GmailService:
         if not self.lock.acquire(blocking=False):
             return {'started':False,'message':'A Gmail check is already running.'}
         try:
-            claim=self.store.claim_gmail()
+            try:
+                self.preflight()
+            except GmailError:
+                self.store.record_access('gmail_dependency_preflight_failed')
+                raise
+            claim=self.store.claim_gmail(readiness_checked=True)
             threading.Thread(target=self._run,args=(claim,),daemon=True,name='gmail-reader').start()
         except Exception:
             self.lock.release(); raise
@@ -234,7 +251,12 @@ class GmailService:
         if not self.lock.acquire(blocking=False):
             raise ValueError('A Gmail check is already running.')
         try:
-            claim=self.store.claim_gmail()
+            try:
+                self.preflight()
+            except GmailError:
+                self.store.record_access('gmail_dependency_preflight_failed')
+                raise
+            claim=self.store.claim_gmail(readiness_checked=True)
         except Exception:
             self.lock.release(); raise
         return self._run(claim)

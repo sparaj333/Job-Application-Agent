@@ -96,8 +96,8 @@ class GmailStore:
             db.execute("UPDATE gmail_settings SET connected=0,account='',credential_key='',cursor='',upper_ms=0,last_error='' WHERE id=1 AND credential_key=?", (credential_key,))
             self.audit(db, 'gmail_local_credentials_removed', 'gmail', 1, 'Local imports stopped; imported proposals retained; Google grant is managed by owner.')
 
-    def claim_gmail(self):
-        from .gmail import validate_settings
+    def claim_gmail(self, readiness_checked=False):
+        from .gmail import validate_settings, MISSING_DEPENDENCIES
         from .store import now
         moment = datetime.now(timezone.utc); stamp = moment.isoformat(timespec='microseconds')
         with self.connect() as db:
@@ -109,7 +109,22 @@ class GmailStore:
             if row['claim'] and row['lease_until'] > stamp:
                 raise ValueError('A Gmail check is already running.')
             if row['next_due'] and row['next_due'] > stamp:
-                raise ValueError('Gmail is cooling down. Check the next available time in its status.')
+                # Earlier versions claimed a slot before importing optional SDKs.
+                # Only that exact, proven pre-network failure may be retried after
+                # readiness succeeds. Provider errors and real requests retain
+                # their original cooldown/backoff, including zero-import checks.
+                latest = db.execute('SELECT * FROM gmail_runs ORDER BY id DESC LIMIT 1').fetchone()
+                counts = json.loads(latest['counts']) if latest else {}
+                local_failure = (readiness_checked and row['last_error'] == MISSING_DEPENDENCIES
+                    and latest and latest['status'] == 'failed' and latest['error'] == MISSING_DEPENDENCIES
+                    and latest['started'] == row['last_attempt'] and latest['finished']
+                    and set(counts) == {'imported','existing','skipped','filtered'}
+                    and all(type(value) is int and value == 0 for value in counts.values())
+                    and counts == json.loads(row['counts']))
+                if not local_failure:
+                    raise ValueError('Gmail is cooling down. Check the next available time in its status.')
+                self.audit(db, 'gmail_local_dependency_retry', 'gmail_run', latest['id'],
+                           'SDK imports now available; previous failure occurred before any provider request.')
             if row['run_id']:
                 db.execute("UPDATE gmail_runs SET status='interrupted',finished=? WHERE id=? AND status='running'", (stamp,row['run_id']))
             run_id = db.execute('INSERT INTO gmail_runs(started) VALUES(?)', (stamp,)).lastrowid

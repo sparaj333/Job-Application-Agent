@@ -17,6 +17,9 @@ intake, versioned application drafts, and local reminders/daily snapshots are im
 and plain HTML/CSS/JavaScript. Basic Word exports and the Setup guide are available. Optional read-only Gmail is implemented, off by default, and documented in
 docs/GMAIL_SETUP.md; actual owner OAuth/keyring/live acceptance remains pending.
 Core features have no third-party Python dependencies; Gmail needs requirements-gmail.txt.
+Start Gmail-enabled dashboards with .venv/bin/python start.py. Readiness is checked
+before sync claims; a guarded audited retry handles only exact legacy missing-SDK
+failures with matching all-zero finished history, never provider cooldowns.
 The dashboard runs on IPv4 loopback at http://127.0.0.1:8765. Start it with
 python3 start.py. Run checks with python3 start.py --check or
 python3 -m unittest discover -s tests -v.

@@ -292,3 +292,6 @@ For each meaningful change, update the capability table, relevant architecture/r
 
 
 Hosted verification: [GitHub Actions run 51507636022](https://github.com/sparaj333/Job-Application-Agent/actions/runs/51507636022) **passed** for code commit `a07a739bc11e18f78a72863081034ba1c6014e30`. Both Python 3.10 core and Python 3.12 with optional Gmail libraries completed synthetic/local-HTTP tests, Python/JavaScript checks, and source packaging successfully. This validates installed SDK configuration/serialization without real Google authorization or OS-keyring access; owner OAuth/keyring/mail and visual Word acceptance remain separate.
+
+
+Gmail readiness fix: sync checks now verify optional imports before claiming a provider slot. The dashboard explicitly gives the `.venv/bin/python start.py` restart command when launched under the wrong Python. A guarded, audited retry handles only a prior exact missing-dependency failure with matching completed history and all-zero counts, after readiness succeeds. It does not reset real provider cooldowns or backoff. No schema change or credential migration is required. Focused validation uses synthetic mailbox/vault data; no owner mailbox or keyring is read by development checks.

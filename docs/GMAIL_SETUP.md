@@ -74,3 +74,17 @@ Useful private diagnostics:
 ```
 
 The first command omits account identity, filters, and credentials from output. Error text is sanitized. Review dashboard history locally rather than sharing entire mail records. See [the design and limitations](GMAIL_INTEGRATION_PLAN.md) and [the laptop acceptance checklist](LOCAL_CHECK.md).
+
+
+## Connected in the terminal, but dashboard says libraries are missing
+
+The terminal connection and dashboard can run under different Python environments. If connection succeeded with `.venv/bin/python` but the dashboard says Gmail libraries are missing, stop the dashboard's existing terminal process with Ctrl+C and restart from the project folder:
+
+```bash
+cd ~/Job-Application-Agent
+.venv/bin/python start.py
+```
+
+Keep that terminal open and refresh the browser with Ctrl+Shift+R. Saved credentials and settings remain; no reconnect or reinstall is needed when the virtual environment already has the dependencies. Check Gmail manually after saving the correct label/date filters.
+
+Dependency imports are now checked before a sync slot is claimed, so a missing-library setup failure does not start a new cooldown or create a provider attempt. An older failed attempt with the exact missing-dependency error, a matching finished run, and all-zero counts can be retried after readiness succeeds. That narrowly scoped retry is audited and retains the original failed run. Successful/empty provider checks, provider access errors and rate limits keep their regular cooldown/backoff. No general reset button or database edit is needed.

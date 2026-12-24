@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 
 from jobagent.gmail import (API, Cancelled, Client, DEFAULT_SETTINGS, GmailError,
     GmailService, MAX_RESPONSE, SCOPE, Vault, checked_client_config, connect,
-    load_client_config, validate_settings, dependencies_available)
+    load_client_config, validate_settings, dependencies_available, MISSING_DEPENDENCIES)
 from jobagent.store import Store
 
 RAW=b'From: recruiter@example.invalid\nSubject: Job alert\nMessage-ID: <synthetic@example.invalid>\n\nEmployer: Synthetic\nPosition: IT support\nhttps://example.invalid/jobs/123\n'
@@ -62,7 +62,7 @@ class GmailTests(unittest.TestCase):
     def ready(self,**updates):
         self.store.gmail_connected(ACCOUNT,'synthetic-key')
         self.store.save_gmail_settings(settings(**updates))
-    def service(self,client): return GmailService(self.store,lambda vault,key:client,lambda:self.vault)
+    def service(self,client): return GmailService(self.store,lambda vault,key:client,lambda:self.vault,preflight=lambda:None)
     def due(self):
         with self.store.connect() as db:
             db.execute("UPDATE gmail_settings SET next_due='' WHERE id=1")
@@ -75,6 +75,49 @@ class GmailTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.service(client).run_once()
         self.assertEqual(client.calls,[])
         with self.assertRaises(ValueError): self.store.save_gmail_settings(settings())
+
+    def test_missing_dependencies_fail_before_claim_or_provider_read(self):
+        self.ready()
+        client = FakeClient()
+        service = self.service(client)
+        service.preflight = Mock(side_effect=GmailError(MISSING_DEPENDENCIES))
+        for operation in (service.run_once, service.trigger):
+            with self.assertRaises(GmailError):
+                operation()
+            self.assertFalse(service.lock.locked())
+        self.assertFalse(self.store.gmail_state()['next_due'])
+        self.assertFalse(self.store.gmail_state()['last_attempt'])
+        self.assertEqual(self.store.gmail_state()['runs'], [])
+        self.assertEqual(client.calls, [])
+
+    def test_legacy_missing_dependency_failure_can_retry_after_readiness(self):
+        self.ready()
+        claim = self.store.claim_gmail()
+        counts = {'imported':0, 'existing':0, 'skipped':0, 'filtered':0}
+        self.store.finish_gmail(claim, counts, MISSING_DEPENDENCIES)
+        with self.assertRaises(ValueError):
+            self.store.claim_gmail()
+        client = FakeClient()
+        self.assertEqual(self.service(client).run_once()['imported'], 1)
+        self.assertEqual([run['status'] for run in self.store.gmail_state()['runs']], ['completed','failed'])
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM audit WHERE action='gmail_local_dependency_retry'").fetchone()[0], 1)
+        with self.assertRaises(ValueError):
+            self.service(FakeClient()).run_once()
+
+    def test_retry_never_clears_provider_cooldowns_or_nonzero_failure(self):
+        for error, imported in [('Synthetic provider denial',0),(MISSING_DEPENDENCIES,1)]:
+            with self.subTest(error=error, imported=imported):
+                with self.store.connect() as db:
+                    db.execute("UPDATE gmail_settings SET claim='',next_due='',run_id=NULL WHERE id=1")
+                if not self.store.gmail_state()['connected']:
+                    self.ready()
+                claim = self.store.claim_gmail()
+                self.store.finish_gmail(claim, {'imported':imported,'existing':0,'skipped':0,'filtered':0}, error)
+                client = FakeClient()
+                with self.assertRaises(ValueError):
+                    self.service(client).run_once()
+                self.assertEqual(client.calls, [])
 
     def test_filter_date_consent_interval_validation(self):
         for changes in ({'query':''},{'since':''},{'since':'2999-01-01'},{'read_consent':False},
