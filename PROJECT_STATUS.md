@@ -8,7 +8,7 @@ Job-Application-Agent is a personal job-search management application for one lo
 
 **The current implementation includes Phase 1, two public job-discovery increments, local email-file intake, optional read-only Gmail, versioned application drafts, and local reminders/scheduled report snapshots.** It provides a Python/SQLite backend and a browser dashboard. Opt-in public feeds fill listing details automatically and produce locally ranked suggestions. It does not use an AI model, search every job board/employer, submit applications, or communicate with employers. See [the discovery guide](docs/DISCOVERY.md).
 
-The source repository is intended to be **public** at <https://github.com/sparaj333/Job-Application-Agent>. The owner reported seeing the initial uploaded files. The developer environment could inspect the local upload checkout, but could not independently query GitHub because terminal network access was unavailable. Public source does not make the local database or dashboard public.
+The source repository is intended to be **public** at <https://github.com/sparaj333/Job-Application-Agent>. Public repository visibility was verified through the connected GitHub service on 2026-12-23. Terminal GitHub DNS remains blocked; publication can use the connected service while preserving a source-only tree. Public source does not make the local database or dashboard public.
 
 The main use case is an older Ubuntu laptop with approximately 6 GB RAM. Keep the implementation lightweight. There are no third-party Python dependencies, containers, cloud backend, API keys, or required account connections for Phase 1.
 
@@ -274,7 +274,7 @@ Future connectors must use documented, permitted APIs/workflows. Do not bypass C
 
 1. Complete real localhost HTTP, public-feed access, and browser acceptance on Ubuntu; keep results private and update this status summary.
 2. Complete laptop acceptance for explicit authorization-record choices and local package approvals. Do not guess legal answers or broaden eligibility conclusions.
-3. Decide the primary working Git checkout, verify clean source-only commits, and add lightweight CI using synthetic fixtures. Choose a license if external reuse is intended.
+3. Verify the new GitHub Actions checks (core 3.10, optional Gmail SDK 3.12, real loopback tests) after publication. Synthetic fixtures require no secrets. Choose a license if external reuse is intended.
 4. Expand employer coverage and complete owner acceptance of Phase 2C read-only Gmail: optional libraries, native credential store, consent callback, bounded labeled test messages, retry/disconnect. The connector reuses the private proposal queue and account/provider-message idempotency. Local .eml export/import remains a supported offline path.
 5. Extend Phase 3 with richer verified-fact tailoring, PDF layout, and reviewed provider adapters while retaining immutable revisions and exact-content local approval.
 6. Extend the implemented manual handoff only through documented permitted platform adapters, with explicit per-action approval, duplicate-submission controls, and confirmation evidence. Add local scheduling without automatic employer messages.
@@ -284,3 +284,8 @@ See [PLAN.md](PLAN.md) for the full phase plan and [the continuation prompt](doc
 ## Keep this document accurate
 
 For each meaningful change, update the capability table, relevant architecture/rules, known limitations, and validation evidence. Record the date, commands run, pass/fail/skip counts, environment limitations, and manual checks actually completed. Distinguish local edits, local commits, attempted pushes, and confirmed remote publication. Keep logs private and summarize their results here. Never turn roadmap items into completed features without implementation and evidence.
+
+
+## Repository CI
+
+`.github/workflows/checks.yml` adds core Python 3.10 and optional-Gmail Python 3.12 checks, JavaScript/Python syntax, synthetic/local-HTTP tests, and source-only packaging. CI explicitly requires listening-socket tests to run, and the optional job exercises installed SDK configuration/serialization with fake credentials/vault and no live Google calls. Workflow YAML and local guards were checked in development; the first hosted run is separate evidence. GitHub workflow permissions are contents-read and checkout credentials are not persisted. No account connection or repository secrets are needed.

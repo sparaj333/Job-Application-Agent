@@ -125,3 +125,8 @@ python3 start.py --check
 Skipped tests are explicitly recorded and remain unverified. See [the local acceptance checklist](docs/LOCAL_CHECK.md) for the remaining laptop checks. Local troubleshooting records and raw validation transcripts are excluded from public source packages. Historical runtime logs cannot be recovered from runs that were never logged; the launcher records future runs.
 
 If startup reports `Address already in use`, a process is already listening on that port. Try the dashboard address; do not start multiple copies or kill an unidentified process. If it reports another error, keep the log and share the final error lines for diagnosis.
+
+
+## Automated repository checks
+
+The [GitHub Actions workflow](.github/workflows/checks.yml) runs synthetic tests, Python compilation, dashboard JavaScript syntax, and source packaging on pushes/PRs to main. It covers Python 3.10 core-only and Python 3.12 with the optional Gmail SDKs installed. Tests never connect to a real mailbox or employer. Real loopback HTTP tests must run in CI; a blocked socket fails rather than silently skips. The optional SDK test checks real library configuration and credential serialization against a fake vault without opening consent or contacting Google. Desktop browser/keyring acceptance remains a separate owner check. No repository secrets are required. Results appear in the repository's Actions tab after the workflow is published and runs.

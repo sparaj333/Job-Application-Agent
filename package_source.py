@@ -7,7 +7,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 # Add files here only after reviewing them for publication. Do not recursively
 # copy the working directory: it can contain local credentials or diagnostics.
 SOURCE_FILES = (
-    '.gitignore', '.gitattributes', 'README.md', 'PLAN.md', 'start.py',
+    '.gitignore', '.gitattributes', '.github/workflows/checks.yml', 'README.md', 'PLAN.md', 'start.py',
     'package_source.py', 'PROJECT_STATUS.md', 'requirements-gmail.txt',
     'jobagent/__init__.py', 'jobagent/__main__.py', 'jobagent/server.py',
     'jobagent/store.py', 'jobagent/screening.py', 'jobagent/discovery.py', 'jobagent/matching.py', 'jobagent/mail_intake.py', 'jobagent/materials.py', 'jobagent/documents.py', 'jobagent/gmail.py', 'jobagent/gmail_store.py', 'jobagent/reminders.py',

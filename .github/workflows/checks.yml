@@ -1,0 +1,45 @@
+name: Synthetic application checks
+"on":
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: '3.10'
+            gmail: false
+          - python: '3.12'
+            gmail: true
+    env:
+      PYTHONUNBUFFERED: '1'
+      JOBAGENT_REQUIRE_HTTP_TESTS: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install optional Gmail libraries for SDK compatibility checks
+        if: matrix.gmail
+        run: python -m pip install -r requirements-gmail.txt
+      - name: Compile Python
+        run: python -m compileall -q jobagent tests
+      - name: Check dashboard JavaScript syntax
+        run: node --check jobagent/static/app.js
+      - name: Test with synthetic data and local HTTP only
+        run: python -m unittest discover -s tests -v
+      - name: Verify source-only packaging
+        run: python package_source.py

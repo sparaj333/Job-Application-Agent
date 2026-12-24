@@ -241,6 +241,8 @@ class HTTPTests(unittest.TestCase):
             self.server = LocalServer(0, self.store)
         except PermissionError:
             self.tmp.cleanup()
+            if os.environ.get('JOBAGENT_REQUIRE_HTTP_TESTS') == '1':
+                raise
             self.skipTest('Environment blocks sockets; run on the laptop for real HTTP integration.')
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
