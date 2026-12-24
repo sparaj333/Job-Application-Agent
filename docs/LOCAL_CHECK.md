@@ -49,3 +49,10 @@ Approve a synthetic package, then download the resume, letter, and answers in Wo
 ## Setup guide acceptance
 
 Open Setup guide after saving synthetic facts/jobs. Confirm displayed counts match saved data, each Open button reaches its tab, no eligibility values appear in the summary, the nav scrolls on a narrow screen, and visits do not enable discovery/email/report settings. Confirm the restart and private-path guidance matches the active laptop configuration.
+
+
+## Read-only Gmail acceptance (schema 6; owner-controlled)
+
+First run all synthetic tests. Use a dedicated label containing a few non-sensitive test emails and a recent start date. Follow [GMAIL_SETUP.md](GMAIL_SETUP.md) with the optional virtual environment. Verify native keyring selection/unlock, Google browser consent/callback cancellation, and that connection alone imports nothing. Enable a bounded filtered manual check, review proposals, retry after cooldown, and confirm no duplicate jobs/status changes occur without review. Test restart/pagination and disconnect while a check is active; no new imports or credential writes may occur after disconnect. Inspect history for redacted errors, and verify original read/unread/labels remain untouched. Revoke the Google grant and verify failure/backoff without secret output. No employer messages/applications are part of this test. Do not test on an unrestricted personal mailbox as the first run.
+
+Owner-reported acceptance for the preceding Word/Setup version: 144 tests passed on the HP with 0 skips/failures/errors (2026-12-24T03:49:23Z). The owner screenshot also showed four Remotive opportunities. This establishes that earlier version's laptop test run and basic discovery/browser operation; it does not validate the new Gmail connector or every source.

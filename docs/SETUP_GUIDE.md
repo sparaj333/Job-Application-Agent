@@ -5,7 +5,7 @@ Open **Setup guide** in the dashboard for an ordered walkthrough. It shows count
 1. **Applicant profile:** enter accurate facts and evidence, location preferences, and private eligibility information. Mark verified facts **Use in drafts** only when their wording may appear in documents; separately confirm name/contact details.
 2. **Find jobs:** set interests, select permitted public feeds/employer boards, enable discovery, then save/find. Starter sources are opt-in. Read [DISCOVERY.md](DISCOVERY.md) for limits/cooldowns and coverage.
 3. **Opportunities:** review saved listings, separate mandatory/preferred requirements, and resolve private eligibility questions. Reasonable stretches remain available. Automatic suggestions do not independently prove qualification or listing availability.
-4. **Email inbox:** choose `.eml` files or explicitly configure a private folder watcher. Review proposed jobs/tracking changes. Direct Gmail synchronization remains planned; see [GMAIL_INTEGRATION_PLAN.md](GMAIL_INTEGRATION_PLAN.md).
+4. **Email inbox:** choose `.eml` files or explicitly configure a private folder watcher. Review proposed jobs/tracking changes. Optional read-only direct Gmail now has [local setup instructions](GMAIL_SETUP.md); OAuth/keyring/live acceptance still needs the owner.
 5. **Application drafts:** generate from allowed verified facts, review exact text and answers, approve the current revision, and download Word or Markdown. This is local preparation approval, not permission to send. See [APPLICATION_DRAFTS.md](APPLICATION_DRAFTS.md).
 6. **Reminders / Daily report:** choose local task dates and optionally enable daily snapshots. Existing applied/interview records need actual submission evidence entered by the owner.
 
@@ -26,6 +26,6 @@ Private records default to `~/.local/share/job-agent`; run/error transcripts fro
 
 The implemented local workflow covers profile, storage, supported-feed discovery/ranking, selected-email intake, versioned review and basic document exports, tracking, local tasks, and report snapshots. It uses conservative rules/templates and does not call an AI model. This is a useful local agent foundation; coverage is limited to configured providers, not all job boards.
 
-Still needed: real-laptop/browser/provider acceptance, wider verified employer coverage, secure live mailbox authorization/sync, richer evidence-backed tailoring and PDF layout, and permitted platform-specific application assistance. External submission and employer communications remain disabled. A broad estimate is around two-thirds of the feature areas prototyped, not a measured completion or production-readiness score.
+Still needed: real-laptop/browser/provider acceptance, wider verified employer coverage, live acceptance of the optional Gmail OAuth/keyring connection, richer evidence-backed tailoring and PDF layout, and permitted platform-specific application assistance. External submission and employer communications remain disabled. A broad estimate is around two-thirds of the feature areas prototyped, not a measured completion or production-readiness score.
 
 GitHub synchronizes source/documentation, not the private database or logs. A Dell clone has separate local records by default. See [GITHUB_SETUP.md](GITHUB_SETUP.md) before transferring or publishing anything.

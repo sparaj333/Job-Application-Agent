@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from .screening import norm, screen
+from .gmail_store import GmailStore
 
 STATUSES = ('new', 'shortlisted', 'awaiting_review', 'approved_for_preparation',
             'applied', 'interview', 'rejected', 'withdrawn', 'offer')
@@ -103,7 +104,7 @@ def validate_job(raw):
         raise ValueError('Eligibility clearance requires a private review note with source/evidence.')
     return job
 
-class Store:
+class Store(GmailStore):
     def __init__(self, data_dir):
         self.directory = Path(data_dir).expanduser().resolve()
         project = Path(__file__).resolve().parent.parent
@@ -120,7 +121,7 @@ class Store:
         self.path.chmod(0o600)
         with self.connect() as db:
             version = db.execute('PRAGMA user_version').fetchone()[0]
-            if version > 5:
+            if version > 6:
                 raise ValueError('Database schema is newer than this application.')
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS profile (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL, updated TEXT NOT NULL);
@@ -209,9 +210,9 @@ class Store:
                 CREATE TABLE IF NOT EXISTS daily_reports (
                   id INTEGER PRIMARY KEY, report_date TEXT NOT NULL UNIQUE,
                   generated TEXT NOT NULL, body TEXT NOT NULL);
-                PRAGMA user_version=5;
                 COMMIT;
             ''')
+            self.init_gmail(db)
             if not db.execute('SELECT 1 FROM digest_settings').fetchone():
                 from .reminders import DEFAULT_DIGEST_SETTINGS
                 db.execute('INSERT INTO digest_settings VALUES(1,?)', (json.dumps(DEFAULT_DIGEST_SETTINGS),))
@@ -501,20 +502,23 @@ class Store:
         message = parse_email(raw, filename)
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            existing = db.execute('SELECT id FROM email_messages WHERE digest=?', (message['digest'],)).fetchone()
-            if existing:
-                return {'message_id': existing['id'], 'duplicate': True, 'proposals': 0}
-            if message['message_identifier'] and db.execute('SELECT 1 FROM email_messages WHERE message_identifier=?', (message['message_identifier'],)).fetchone():
-                message['warnings'].append('Another imported message has the same Message-ID but different contents; both were retained for review.')
-            stamp = now()
-            message_id = db.execute('INSERT INTO email_messages(digest,message_identifier,sender,subject,message_date,body,warnings,filename,imported) VALUES(?,?,?,?,?,?,?,?,?)',
-                (message['digest'], message['message_identifier'], message['sender'], message['subject'],
-                 message['message_date'], message['body'], json.dumps(message['warnings']), message['filename'], stamp)).lastrowid
-            for event in message['proposals']:
-                db.execute('INSERT INTO email_events(message_id,kind,payload) VALUES(?,?,?)',
-                           (message_id, event['kind'], json.dumps(event['payload'])))
-            self.audit(db, 'email_imported', 'email', message_id, 'Extracted private proposals; no application status changed.')
-            return {'message_id': message_id, 'duplicate': False, 'proposals': len(message['proposals'])}
+            return self._insert_email(db, message)
+
+    def _insert_email(self, db, message):
+        existing = db.execute('SELECT id FROM email_messages WHERE digest=?', (message['digest'],)).fetchone()
+        if existing:
+            return {'message_id': existing['id'], 'duplicate': True, 'proposals': 0}
+        if message['message_identifier'] and db.execute('SELECT 1 FROM email_messages WHERE message_identifier=?', (message['message_identifier'],)).fetchone():
+            message['warnings'].append('Another imported message has the same Message-ID but different contents; both were retained for review.')
+        stamp = now()
+        message_id = db.execute('INSERT INTO email_messages(digest,message_identifier,sender,subject,message_date,body,warnings,filename,imported) VALUES(?,?,?,?,?,?,?,?,?)',
+            (message['digest'], message['message_identifier'], message['sender'], message['subject'],
+             message['message_date'], message['body'], json.dumps(message['warnings']), message['filename'], stamp)).lastrowid
+        for event in message['proposals']:
+            db.execute('INSERT INTO email_events(message_id,kind,payload) VALUES(?,?,?)',
+                       (message_id, event['kind'], json.dumps(event['payload'])))
+        self.audit(db, 'email_imported', 'email', message_id, 'Extracted private proposals; no application status changed.')
+        return {'message_id': message_id, 'duplicate': False, 'proposals': len(message['proposals'])}
 
     def review_email_event(self, event_id, raw):
         action = choice(raw.get('action'), ('dismiss', 'create_job', 'link', 'update_status'))

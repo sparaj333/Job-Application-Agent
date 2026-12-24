@@ -52,7 +52,7 @@ class AuthorizationRecordTests(unittest.TestCase):
             reopened = Store(store.directory)
             self.assertTrue(reopened.profile()['authorization_no_expiry'])
             with reopened.connect() as db:
-                self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 5)
+                self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 6)
 
 
 if __name__ == '__main__':

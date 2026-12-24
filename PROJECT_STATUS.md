@@ -6,20 +6,20 @@ Last reviewed: **2026-12-23**. This is a description of the inspected code, not 
 
 Job-Application-Agent is a personal job-search management application for one local user. It is intended to reduce work involved in finding realistic technical opportunities, comparing requirements with verified applicant facts, preparing truthful applications, and tracking progress.
 
-**The current implementation includes Phase 1, two public job-discovery increments, local email-file intake, versioned application drafts, and local reminders/scheduled report snapshots.** It provides a Python/SQLite backend and a browser dashboard. Opt-in public feeds fill listing details automatically and produce locally ranked suggestions. It does not use an AI model, search every job board/employer, synchronize an online Gmail mailbox, submit applications, or communicate with employers. See [the discovery guide](docs/DISCOVERY.md).
+**The current implementation includes Phase 1, two public job-discovery increments, local email-file intake, optional read-only Gmail, versioned application drafts, and local reminders/scheduled report snapshots.** It provides a Python/SQLite backend and a browser dashboard. Opt-in public feeds fill listing details automatically and produce locally ranked suggestions. It does not use an AI model, search every job board/employer, submit applications, or communicate with employers. See [the discovery guide](docs/DISCOVERY.md).
 
 The source repository is intended to be **public** at <https://github.com/sparaj333/Job-Application-Agent>. The owner reported seeing the initial uploaded files. The developer environment could inspect the local upload checkout, but could not independently query GitHub because terminal network access was unavailable. Public source does not make the local database or dashboard public.
 
 The main use case is an older Ubuntu laptop with approximately 6 GB RAM. Keep the implementation lightweight. There are no third-party Python dependencies, containers, cloud backend, API keys, or required account connections for Phase 1.
 
-The dashboard **Setup guide** explains the ordered workflow, saved profile/job counts, background-process limits, restart commands, and private data versus source. It only refreshes local records; it does not enable integrations. See [SETUP_GUIDE.md](docs/SETUP_GUIDE.md). The [read-only Gmail design](docs/GMAIL_INTEGRATION_PLAN.md) records prerequisites; no live Gmail client exists yet.
+The dashboard **Setup guide** explains the ordered workflow, saved profile/job counts, background-process limits, restart commands, and private data versus source. It only refreshes local records; it does not enable integrations. See [SETUP_GUIDE.md](docs/SETUP_GUIDE.md). The [read-only Gmail design](docs/GMAIL_INTEGRATION_PLAN.md) records the connector design and remaining owner acceptance; [GMAIL_SETUP.md](docs/GMAIL_SETUP.md) gives local setup. The optional connector uses separate OAuth/keyring libraries and remains off until explicitly enabled.
 
 ## Capability status
 
 | Area | Implemented now | Remaining work |
 | --- | --- | --- |
 | Applicant profile | Editable facts, verification markers, evidence, locations, private authorization information | Document-backed fact extraction, richer preferences, evidence versioning |
-| Intake | Automatic public feeds, selected .eml import, opt-in private email-folder reader, manual URLs/details | Expanded employer coverage and live mailbox synchronization |
+| Intake | Automatic public feeds, selected .eml import, opt-in private email-folder reader, manual URLs/details | Expanded employer coverage and owner acceptance of optional Gmail |
 | Sources | Remotive, configured Greenhouse/Lever boards, and opt-in starter employer cards; manual labels for other sources | Indeed/LinkedIn/Handshake/Keysight/CalJOBS/Job Link integrations and authorized email |
 | Qualification matching | Exact normalized verified claims; separate mandatory/preferred lists; explanations | Reviewed semantic matching and richer education/experience comparisons |
 | Prioritization | Boundary-aware title phrases and related technical roles, location/profile-fact suggestion reasons, lower scores for senior titles, ordering by screening/target field and relevance | Semantic matching, structured pay, commute, and richer training ranking |
@@ -27,7 +27,7 @@ The dashboard **Setup guide** explains the ordered workflow, saved profile/job c
 | Classification | Strong match, reasonable stretch, eligibility confirmation required, incompatible | Better handling of ambiguity without automatic rejection |
 | Review queue | Preparation status plus revision-bound document/answer review, private proof, source freshness, explicit local-export approval | Destination/payload-specific submission approval and interoperability |
 | Application materials | Local verified/shareable-fact resume/letter templates, user-verified screening answers, Word/Markdown downloads | Richer tailoring, approved optional model adapters, PDF, platform question import |
-| Tracking | Manual tracking, email proposals, local due-task completion/snooze and daily snapshots | Live mailbox sync, stronger message linking, external notification integrations |
+| Tracking | Manual tracking, email proposals, local due-task completion/snooze and daily snapshots | Gmail live acceptance, stronger message linking, external notification integrations |
 | Duplicates/expiry | URL and employer/role identity checks; deadline and manual closure flags | Fuzzy employer/posting resolution and permitted availability checks |
 | Daily report | Live report plus opt-in daily local snapshots, history, and private Markdown download | Off-device execution/notifications and richer report querying |
 | Diagnostics | Private transcripts, audit/review records, discovery history, email-folder scan/error counts and cached failures | Broader failure recovery and operational diagnostics |
@@ -110,6 +110,8 @@ jobagent/screening.py - deterministic classification and explanations
 | `start.py` | Runs the app or tests while saving stdout/stderr to a private transcript |
 | `jobagent/__main__.py` | Supports `python3 -m jobagent` |
 | `jobagent/server.py` | Loopback server, fixed routes/assets, browser session and request protection |
+| `jobagent/gmail.py` | Optional OAuth via established library, native OS vault, bounded fixed-host GET client, periodic read-only intake, local CLI |
+| `jobagent/gmail_store.py` | Schema-6 sync state, account/provider IDs, atomic proposals, persisted claims/cooldowns, cancellation-safe credentials |
 | `jobagent/store.py` | Input validation, schema initialization, transactions, duplicate checks, tracking, reports |
 | `jobagent/reminders.py` | Local report formatting and daily scheduler; no employer messaging |
 | `jobagent/documents.py` | Dependency-free Word ZIP/XML export; headings, bullets, literal text; no active content |
@@ -134,7 +136,7 @@ jobagent/screening.py - deterministic classification and explanations
 
 ### Persistent storage
 
-SQLite schema version: **5**, recorded with `PRAGMA user_version`. Additive migrations preserve schema-1/2 profile, jobs, reviews, audit, and discovery data/settings and add local email tables immutable-content application package revisions, local tasks, and daily snapshots. New discovery and email-folder settings default to disabled; existing discovery settings are preserved. Newer schemas are refused. Stop the app and back up private storage before upgrades. Future migrations still need explicit tests and a backup plan.
+SQLite schema version: **6**, recorded with `PRAGMA user_version`. Additive migrations preserve schema-1/2 profile, jobs, reviews, audit, and discovery data/settings and add local email tables immutable-content application package revisions, local tasks, daily snapshots, and Gmail connection/checkpoint/item/run metadata (no tokens). Gmail defaults off on upgrade. New discovery and email-folder settings default to disabled; existing discovery settings are preserved. Newer schemas are refused. Stop the app and back up private storage before upgrades. Future migrations still need explicit tests and a backup plan.
 
 | Table | Contents |
 | --- | --- |
@@ -153,6 +155,9 @@ SQLite schema version: **5**, recorded with `PRAGMA user_version`. Additive migr
 | `application_packages` | Immutable-content revisions, private proof, source stamps, local-export approval and notes |
 | `reminder_tasks` | Applicant-controlled local tasks/dates, notes, state, revision |
 | `digest_settings` | Opt-in local-time report schedule |
+| `gmail_settings` | Filters, connection/keyring lookup identifier, lease/cursor/timing/counts; no tokens |
+| `gmail_items` | Account plus provider ID linked to private imported email or recorded oversized skip |
+| `gmail_runs` | Redacted attempt history, counts, status, errors |
 | `daily_reports` | One private dated Markdown snapshot per day and its generation timestamp |
 
 Most business fields live in validated JSON bodies, not individual SQL columns. Stored job details include salary text, mandatory/preferred lists, deadline, recruiter notes, follow-up date, closure flag, and private eligibility review evidence. Profile facts have category, value, verification flag, and evidence. No real applicant facts are seeded.
@@ -173,6 +178,8 @@ On Ubuntu, database directories are restricted to mode 0700 and database files t
 | GET | `/api/packages/{id}/download?kind=...&format=docx` (format defaults to Markdown) | Current fresh approved resume/letter/answer Word or Markdown, with private proof excluded |
 | GET | `/api/reminders` and `/api/reports` | Local tasks, schedule settings, and saved report metadata |
 | GET | `/api/reports/{id}` and `/download` | Session-protected snapshot view/Markdown download |
+| GET | `/api/gmail` | Redacted connection/config/check status and history; no token data |
+| POST | `/api/gmail/settings`, `/check`, `/disconnect` | Explicit filters/enable, bounded read-only trigger, cancel/delete local credentials |
 | GET | `/api/email` | Private proposals/message previews, folder scan state, pending/failure counts |
 | GET | `/api/audit` | Latest 200 audit events |
 | POST | `/api/profile` | Validate/save profile and invalidate preparation approvals |
@@ -216,13 +223,17 @@ Preparation status approval is separate from actual draft generation and documen
 
 ## Verification evidence
 
-Most recent completed suite run in the development environment: **2026-12-23**, after adding Word document exports (no schema change). No real mailbox or applicant database was read during development. Application tests used temporary storage and mocked provider responses; no real applicant database or live feed was used.
+Owner-reported HP acceptance of the preceding Word/Setup version: **144 tests passed, zero skips/failures/errors**, finished 2026-12-24T03:49:23Z. A supplied screenshot showed four imported Remotive jobs. This is evidence for the earlier version and basic discovery/browser operation, not the new Gmail connector. Developer tests below are separate.
+
+
+Most recent completed suite run in the development environment: **2026-12-23**, after adding the optional read-only Gmail connector and schema-6 migration. No real mailbox or applicant database was read during development. Application tests used temporary storage and mocked provider responses; no real applicant database or live feed was used.
 
 | Check | Result | Limit |
 | --- | --- | --- |
-| Python tests | 144 discovered; 134 passed, 10 explicitly skipped, 0 failures/errors | Ten real localhost HTTP tests could not create sockets in the development sandbox |
+| Python tests | 165 discovered; 154 passed, 11 explicitly skipped, 0 failures/errors | Eleven real localhost HTTP tests could not create sockets in the development sandbox |
 | In-memory HTTP workflow | Passed as part of the suite | Exercises request parsing/routes/protections without a real listening socket |
 | Public-feed discovery | Passed synthetic adapter, transport, import, duplicate-preservation, source interval, scheduler, failure, and v1-to-v2 migration tests | Live provider/network/browser checks remain unverified |
+| Optional Gmail | 19 synthetic tests for OAuth configuration, vault refusal/redaction, transport bounds, claim/retry/cancel/account/idempotency/migration plus protected routes | Optional libraries are absent in the sandbox; actual SDK/keyring/browser/mail acceptance is pending |
 | Local email intake | Synthetic MIME, duplicate-message/job, approval/dismissal, atomic tracking, folder failure/cache, route, and schema-2-to-3 checks passed | No online mailbox connection or full browser acceptance |
 | SQLite, screening, diagnostics | Passed as part of the suite | Synthetic data only; not independent verification of applicant facts |
 | Word exports | Synthetic ZIP/XML structure, readable Unicode/escaped text, privacy exclusions, approval/staleness and HTTP format checks | LibreOffice headless conversion produced no output in the sandbox; desktop layout acceptance remains required |
@@ -236,7 +247,7 @@ A skipped test is not a passed test. Run all tests and complete the local accept
 
 ## Known limitations and outstanding work
 
-- Discovery is limited to Remotive and configured Greenhouse/global Lever boards; the starter set has two employer sources. Live Gmail synchronization, broad job-board search, PDF generation and submissions remain absent; local .eml intake is available. Do not present other manual source labels as integrations.
+- Discovery is limited to Remotive and configured Greenhouse/global Lever boards; the starter set has two employer sources. Broad job-board search, PDF generation and submissions remain absent; optional read-only Gmail is implemented but actual OAuth/keyring/mail acceptance remains pending; local .eml intake is available. Do not present other manual source labels as integrations.
 - Exact qualification matching misses paraphrases, degrees with alternate names, compound requirements, and implicit experience. User review is essential.
 - Authorization validity is an explicit private record: supply a date, or deliberately confirm a no-fixed-expiry record with evidence. Neither option is inferred from document names/notes or treated as export-control person status. Missing/unknown records still require confirmation.
 - Duplicate protection is conservative and incomplete: changing employer names, missing/inconsistent requisition IDs, or different representations of the same role can bypass identity matching. Separate reposts without IDs can also be flagged as duplicates. No fuzzy or cross-provider identity resolution exists.
@@ -262,7 +273,7 @@ Future connectors must use documented, permitted APIs/workflows. Do not bypass C
 1. Complete real localhost HTTP, public-feed access, and browser acceptance on Ubuntu; keep results private and update this status summary.
 2. Complete laptop acceptance for explicit authorization-record choices and local package approvals. Do not guess legal answers or broaden eligibility conclusions.
 3. Decide the primary working Git checkout, verify clean source-only commits, and add lightweight CI using synthetic fixtures. Choose a license if external reuse is intended.
-4. Expand employer coverage and implement Phase 2C live read-only mailbox authorization with secure OAuth storage and user-selected labels/date bounds. Reuse the existing private email-proposal review queue and add provider-message idempotency. Local .eml export/import remains a supported offline path.
+4. Expand employer coverage and complete owner acceptance of Phase 2C read-only Gmail: optional libraries, native credential store, consent callback, bounded labeled test messages, retry/disconnect. The connector reuses the private proposal queue and account/provider-message idempotency. Local .eml export/import remains a supported offline path.
 5. Extend Phase 3 with richer verified-fact tailoring, PDF layout, and reviewed provider adapters while retaining immutable revisions and exact-content local approval.
 6. Implement Phase 4 only for documented permitted methods, with explicit per-action approval, duplicate-submission controls, and confirmation evidence. Add local scheduling without automatic employer messages.
 

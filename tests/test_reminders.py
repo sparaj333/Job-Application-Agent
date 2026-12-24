@@ -117,7 +117,7 @@ class ReminderReportTests(unittest.TestCase):
         self.assertTrue(reopened.package(package['id'])['fresh'])
         self.assertFalse(reopened.digest_state()['config']['enabled'])
         with reopened.connect() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 5)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 6)
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 # Read-only Gmail integration: design and prerequisites
 
-Status: **planned, not connected or implemented**. The working email path is selected `.eml` import or the opt-in private-folder watcher; see [EMAIL_INTAKE.md](EMAIL_INTAKE.md). Connecting Gmail to ChatGPT does not install credentials into the local Python application. No Gmail access was exercised for this design review.
+Status: **connector implemented; live owner acceptance pending; disabled by default**. See [GMAIL_SETUP.md](GMAIL_SETUP.md) for local setup. The working email path is selected `.eml` import or the opt-in private-folder watcher; see [EMAIL_INTAKE.md](EMAIL_INTAKE.md). Connecting Gmail to ChatGPT does not install credentials into the local Python application. No Gmail access was exercised for this design review.
 
 ## What is needed on the owner's laptop
 
@@ -10,13 +10,13 @@ Status: **planned, not connected or implemented**. The working email path is sel
 4. An available, tested OS credential store for refresh/access tokens, with revocation/disconnect and redacted failures. Do not copy a quickstart's working-directory `token.json` approach into the application. Keep even the downloaded desktop client configuration outside Git, logs, and support bundles. Reject insecure storage rather than silently falling back to plaintext token files.
 5. Owner-selected Gmail labels or search/date bounds, a bounded initial import, a visible preview/count, and an explicit enable control before periodic synchronization starts. A label/search filters what the app requests; it does **not** narrow the Google OAuth grant to those messages.
 
-These are future implementation prerequisites, not a request to configure or upload credentials now.
+The connector implements bounded one-page imports with explicit enablement and saved status/counts rather than a separate preview-count operation. These prerequisites are needed only to enable optional live Gmail. Never upload credentials into a development conversation.
 
 ## Permission boundary
 
 Use `https://www.googleapis.com/auth/gmail.readonly` only if full-message reading is needed for the existing MIME parser. Google classifies this as a **restricted** scope. It grants mailbox-wide read capability, so the consent explanation must make that clear. `gmail.metadata` cannot supply the bodies required for job-alert parsing. Do not request send, compose, modify, or full-mailbox permissions. Applicable verification and data-use obligations need review before distributing an OAuth-enabled integration; publishing source alone does not complete that review.
 
-## Implementation acceptance before live enablement
+## Acceptance coverage and remaining owner checks
 
 - Test the OAuth callback/state and library-supported protections, cancellation, denied consent, expired/revoked access, account changes, and fail-closed credential storage with synthetic responses first.
 - Keep provider message IDs plus account identity for checkpoint/idempotency; retain existing content-digest checks without silently dropping changed messages. Bound pagination, response bytes, timeouts and frequency, and implement retry/backoff without logging tokens or message bodies.

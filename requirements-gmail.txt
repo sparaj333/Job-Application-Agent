@@ -1,0 +1,4 @@
+# Optional: current offline/dashboard features do not require these packages.
+google-auth-oauthlib>=1.2.1,<2
+google-auth[requests]>=2.29,<3
+keyring>=25,<27

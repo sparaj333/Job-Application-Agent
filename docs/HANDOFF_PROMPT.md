@@ -14,9 +14,9 @@ is a dated snapshot and can become stale. Preserve existing user changes.
 
 Current stage: Phase 1, public-feed discovery increments, local email-file
 intake, versioned application drafts, and local reminders/daily snapshots are implemented using Python standard library + SQLite
-and plain HTML/CSS/JavaScript. Basic Word exports and the Setup guide are available. Direct Gmail prerequisites
-are documented in docs/GMAIL_INTEGRATION_PLAN.md, but no live client is implemented.
-There are no third-party Python dependencies.
+and plain HTML/CSS/JavaScript. Basic Word exports and the Setup guide are available. Optional read-only Gmail is implemented, off by default, and documented in
+docs/GMAIL_SETUP.md; actual owner OAuth/keyring/live acceptance remains pending.
+Core features have no third-party Python dependencies; Gmail needs requirements-gmail.txt.
 The dashboard runs on IPv4 loopback at http://127.0.0.1:8765. Start it with
 python3 start.py. Run checks with python3 start.py --check or
 python3 -m unittest discover -s tests -v.
@@ -28,7 +28,7 @@ on-demand reports, private audit/review history, and diagnostic logs.
 Optional automatic discovery reads Remotive and configured employer Greenhouse/Lever
 public feeds, fills listing details, ranks suggestions locally, and supports
 scheduled checks while the app is running. It is disabled until user-enabled.
-See docs/DISCOVERY.md. Schema 5 includes private email proposals/settings/cache and immutable draft revisions and
+See docs/DISCOVERY.md. Schema 6 adds optional Gmail state to private email proposals/settings/cache and immutable draft revisions and
 preserves profile/job/review/audit/discovery records from older schemas.
 Email inbox accepts selected .eml files or an opt-in local folder watcher.
 It extracts text and proposals; every job creation or tracking update requires
@@ -44,14 +44,14 @@ See docs/REMINDERS_REPORTS.md; there are no OS/cloud/email notifications.
 See docs/APPLICATION_DRAFTS.md. No real mailbox was read during development.
 
 Not implemented: broad internet/all-employer discovery, restricted job-board
-connectors, live Gmail synchronization, AI generation, PDF export, live
+connectors, live Gmail owner acceptance, AI generation, PDF export, live
 submission, employer messaging, off-device scheduling, and database sync.
 Only Remotive, Greenhouse, and global Lever have discovery adapters.
 Starter employer cards are opt-in; title expansions suggest roles, never
 establish qualifications or add applicant skills. Other source labels and
 preparation approval must not be presented as working integrations or submissions.
 
-The latest documented suite run had 144 tests: 134 passed and 10 real localhost
+The latest documented suite run had 165 tests: 154 passed and 11 real localhost
 HTTP tests were skipped because the development environment blocked sockets.
 The dashboard was shown loading in an owner-provided screenshot; full browser
 acceptance and native Windows remain unverified. Re-run appropriate checks

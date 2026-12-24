@@ -25,11 +25,12 @@ Acceptance: offline profile → job → screening → review → tracking/report
 - Private queue for job alerts, confirmations, interviews, rejections, and recruiter notes. Explicit review before job creation/linking or tracking changes. No automatic date guessing, eligibility clearance, preparation approval, or employer messages.
 - Raw-content deduplication, same-Message-ID conflict warnings, file-cache failure retention, additive schema-3 migration, local audit/report counts, synthetic tests.
 
-## Phase 2C — authorized live mailbox connection (future increment)
+## Phase 2C — authorized Gmail connector (implemented; owner OAuth/keyring/live acceptance pending)
 - Explicit mailbox authorization and read-only scope; OAuth via established provider libraries and OS keyring, never passwords in files. Offer user-exported .eml intake first.
 - User-selected labels/search and date bounds; idempotency by provider message ID. Extract alerts, confirmations, recruiter mail, interviews, rejections into proposed events with source evidence.
 - Treat email text/attachments as untrusted data. Never execute instructions, open attachments automatically, send replies, or silently overwrite application state. Human confirmation for ambiguous links/status changes.
-- Provider mocks and synthetic fixtures before an explicitly enabled live read.
+- Optional Google OAuth/requests/keyring libraries; native credential backends only, no plaintext token fallback. Schema 6 preserves prior records and defaults new Gmail configuration off.
+- Provider mocks and synthetic fixtures cover bounded fixed-host reads, date/size checks, persistent cooldowns/backoff, account/provider IDs, safe partial retry, cancellation and disconnect. Actual local OAuth/keyring/mail acceptance remains pending.
 
 ## Phase 3A — local application drafts (implemented; browser acceptance pending)
 - Deterministic Markdown resume/cover-letter templates using only verified, explicitly shareable facts and confirmed identity. Private profile/evidence notes stay out of generated downloads.

@@ -121,7 +121,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(os.stat(reopened.path).st_mode & 0o777, 0o600)
         self.assertEqual(os.stat(reopened.directory).st_mode & 0o777, 0o700)
         with reopened.connect() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 5)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 6)
 
     def test_private_data_rejected_inside_project(self):
         with self.assertRaisesRegex(ValueError, 'outside'):
@@ -329,6 +329,21 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.request('POST', f"/api/email/events/{event['id']}/review", {'action': 'dismiss'})[0], 200)
         self.assertEqual(self.store.pending_email_count(), 0)
 
+    def test_gmail_routes_require_session_consent_and_connection(self):
+        self.assertEqual(self.request('GET', '/api/gmail')[0], 401)
+        self.login()
+        code, _, body = self.request('GET', '/api/gmail')
+        self.assertEqual(code, 200)
+        value = json.loads(body)
+        self.assertFalse(value['connected'])
+        self.assertFalse(value['config']['enabled'])
+        self.assertNotIn('credential_key', value)
+        self.assertEqual(self.request('POST', '/api/gmail/check', {})[0], 400)
+        self.assertEqual(self.request('POST', '/api/gmail/settings', {'enabled': True})[0], 400)
+        self.assertEqual(self.request('POST', '/api/gmail/settings', {})[0], 200)
+        self.assertEqual(self.request('POST', '/api/gmail/disconnect', {})[0], 200)
+        self.assertEqual(self.request('POST', '/api/gmail/send', {})[0], 404)
+
     def test_application_draft_routes_require_review_and_protect_downloads(self):
         from test_materials import draft_profile
         self.login()
@@ -408,6 +423,8 @@ class InMemoryHTTPTests(HTTPTests):
         self.server.discovery = DiscoveryService(self.store)
         from jobagent.mail_intake import EmailWatcher
         self.server.email = EmailWatcher(self.store)
+        from jobagent.gmail import GmailService
+        self.server.gmail = GmailService(self.store)
         self.cookie = ''
         self.csrf = ''
 

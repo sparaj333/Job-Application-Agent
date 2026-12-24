@@ -156,6 +156,10 @@ async function init() {
   $('#email-show-reviewed').addEventListener('change', safe(() => loadEmail()));
   $('#import-email-files').addEventListener('click', safe(importEmailFiles));
   $('#email-settings-form').addEventListener('submit', saveEmailSettings);
+  $('#gmail-form').addEventListener('submit', saveGmailSettings);
+  $('#gmail-refresh').addEventListener('click', safe(() => loadGmail()));
+  $('#gmail-check').addEventListener('click', safe(async () => { try { $('#gmail-error').textContent = ''; const result = await api('/api/gmail/check', {}); notify(result.message); await loadGmail(); } catch (error) { $('#gmail-error').textContent = error.message; } }));
+  $('#gmail-disconnect').addEventListener('click', safe(async () => { try { const result = await api('/api/gmail/disconnect', {}); notify(result.message); await loadGmail(true); } catch (error) { $('#gmail-error').textContent = error.message; await loadGmail(); } }));
   $('#check-email-folder').addEventListener('click', safe(async () => { const result = await api('/api/email/check', {}); notify(result.message); await loadEmail(); }));
   $('#close-email-review').addEventListener('click', () => $('#email-review-dialog').close());
   $('#refresh-report').addEventListener('click', safe(report));
@@ -244,6 +248,7 @@ async function saveDiscovery(event) {
 let emailState = {messages: [], events: [], config: {enabled: false, folder: ''}};
 async function loadEmail(renderConfig = false) {
   emailState = await api('/api/email');
+  await loadGmail(renderConfig);
   const form = $('#email-settings-form');
   if (renderConfig) { form.elements.folder.value = emailState.config.folder; form.elements.enabled.checked = emailState.config.enabled; }
   const c = emailState.counts;
@@ -431,10 +436,25 @@ async function loadSetup() {
   const steps = [
     ['1. Save verified facts', 'profile', 'Add precise facts and evidence, set location preferences, and explicitly allow the facts you want used in drafts. Privately review authorization details without guessing eligibility answers.'],
     ['2. Enable supported job feeds', 'discovery', 'Set job interests, choose supported public sources or add starter employers, then Save and find jobs. The app fills listing details and ranks suggestions locally. Other job boards remain manual or email sources.'],
-    ['3. Bring in job-alert emails', 'email', 'Import selected .eml files or enable a private folder watcher. Review every proposal before saving a job or changing tracking. Direct Gmail synchronization is planned; a Gmail connection in ChatGPT does not connect this local app.'],
+    ['3. Bring in job-alert emails', 'email', 'Import selected .eml files or enable a private folder watcher. Review every proposal before saving a job or changing tracking. Direct Gmail is optional and needs its own local OAuth/keyring setup under Email inbox; a ChatGPT connection does not connect this app.'],
     ['4. Review application drafts', 'packages', 'Confirm identity and shareable verified facts, review listing requirements and eligibility, then generate and review the exact resume, letter, and screening answers. Approved revisions download as Word or Markdown.'],
     ['5. Plan your follow-ups', 'reminders', 'Choose dates for local tasks. Completing or snoozing a task does not contact an employer or change an application approval.'],
     ['6. Schedule private reports', 'report', 'View deadlines and pending work, optionally enable one daily saved snapshot, and check recorded feed errors. Reports are stored locally, not emailed.']
   ];
   $('#setup-steps').replaceChildren(...steps.map(([title, destination, description]) => { const card = node('article', undefined, 'card'); card.append(node('h3', title), node('p', description), button('Open →', safe(() => tab(destination)))); return card; }));
+}
+
+async function loadGmail(renderConfig = false) {
+  const data = await api('/api/gmail');
+  if (renderConfig) { const form = $('#gmail-form'); for (const [key, value] of Object.entries(data.config)) { if (form.elements[key].type === 'checkbox') form.elements[key].checked = value; else form.elements[key].value = value; } }
+  const c = data.counts;
+  $('#gmail-status').textContent = `${data.connected ? 'Connection saved for ' + data.account + '.' : 'Gmail is not connected.'} ${data.dependencies_available ? 'Optional libraries available; OS keyring and account access are checked when used.' : 'Optional Gmail libraries are not installed in this Python environment; see docs/GMAIL_SETUP.md.'} ${data.config.enabled ? 'Imports enabled.' : 'Imports off.'} ${data.running ? 'A check is running.' : ''}${data.last_attempt ? ' Last attempt: ' + new Date(data.last_attempt).toLocaleString() + '.' : ''}${data.last_success ? ' Last completed check: ' + new Date(data.last_success).toLocaleString() + '.' : ''}${data.next_due ? ' Next available check: ' + new Date(data.next_due).toLocaleString() + '.' : ''} ${c.imported || 0} imported / ${c.existing || 0} existing / ${c.skipped || 0} skipped / ${c.filtered || 0} outside date bounds in last check.${data.more_pending ? ' More pages await later checks.' : ''} ${data.skipped_large} oversized message(s) recorded for this account.${data.last_error ? ' ' + data.last_error : ''}`;
+  const history = node('details'); history.append(node('summary', 'Recent Gmail check history'));
+  data.runs.forEach(run => history.append(node('p', `${new Date(run.started).toLocaleString()} · ${run.status} · ${run.counts.imported || 0} imported${run.error ? ' · ' + run.error : ''}`, run.error ? 'error' : 'hint')));
+  $('#gmail-history').replaceChildren(history);
+}
+async function saveGmailSettings(event) {
+  event.preventDefault(); $('#gmail-error').textContent = '';
+  try { const form = event.target; const raw = Object.fromEntries(new FormData(form)); raw.interval_minutes = Number(raw.interval_minutes); for (const key of ['enabled','scheduled','read_consent']) raw[key] = form.elements[key].checked; await api('/api/gmail/settings', raw); await loadGmail(); notify('Gmail settings saved. No employer messages or application submissions are enabled.'); }
+  catch (error) { $('#gmail-error').textContent = error.message; }
 }

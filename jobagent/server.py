@@ -13,6 +13,7 @@ from .store import SOURCES, STATUSES, Store
 from .discovery import DiscoveryService
 from .mail_intake import EmailWatcher, decode_upload
 from .reminders import ReportScheduler
+from .gmail import GmailService, dependencies_available
 
 STATIC = Path(__file__).parent / 'static'
 MAX_BODY = 256_000
@@ -24,6 +25,7 @@ class LocalServer(ThreadingHTTPServer):
         self.discovery = DiscoveryService(store)
         self.email = EmailWatcher(store)
         self.reports = ReportScheduler(store)
+        self.gmail = GmailService(store)
         self.session = secrets.token_urlsafe(32)
         self.csrf = secrets.token_urlsafe(32)
         super().__init__(('127.0.0.1', port), Handler)
@@ -34,6 +36,7 @@ class LocalServer(ThreadingHTTPServer):
         self.discovery.stop()
         self.email.stop()
         self.reports.stop()
+        self.gmail.stop()
         super().server_close()
 
 class Handler(BaseHTTPRequestHandler):
@@ -111,6 +114,9 @@ class Handler(BaseHTTPRequestHandler):
             self.server.store.record_access(self.path)
             service = getattr(self.server, 'discovery', None)
             self.reply(200, service.state() if service else self.server.store.discovery_state())
+        elif self.path == '/api/gmail':
+            self.server.store.record_access(self.path)
+            self.reply(200, {**self.server.store.gmail_state(), 'dependencies_available': dependencies_available()})
         elif self.path == '/api/email':
             self.server.store.record_access(self.path)
             state = self.server.store.email_state()
@@ -195,6 +201,12 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.store.save_discovery_config(raw)
             elif self.path == '/api/discovery/run':
                 result = self.server.discovery.trigger()
+            elif self.path == '/api/gmail/settings':
+                result = self.server.store.save_gmail_settings(raw)
+            elif self.path == '/api/gmail/check':
+                result = self.server.gmail.trigger()
+            elif self.path == '/api/gmail/disconnect':
+                result = self.server.gmail.disconnect()
             elif self.path == '/api/email/settings':
                 result = self.server.store.save_email_settings(raw)
             elif self.path == '/api/email/check':
@@ -267,6 +279,7 @@ def main():
         server.discovery.start()
         server.email.start()
         server.reports.start()
+        server.gmail.start()
         server.serve_forever()
     except KeyboardInterrupt:
         pass

@@ -215,7 +215,7 @@ class PackageStoreTests(unittest.TestCase):
         self.assertFalse(migrated.profile()['identity_confirmed'])
         self.assertFalse(migrated.profile()['facts'][0]['shareable'])
         with migrated.connect() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 5)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 6)
 
 
 if __name__ == '__main__':
