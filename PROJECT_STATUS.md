@@ -289,3 +289,6 @@ For each meaningful change, update the capability table, relevant architecture/r
 ## Repository CI
 
 `.github/workflows/checks.yml` adds core Python 3.10 and optional-Gmail Python 3.12 checks, JavaScript/Python syntax, synthetic/local-HTTP tests, and source-only packaging. CI explicitly requires listening-socket tests to run, and the optional job exercises installed SDK configuration/serialization with fake credentials/vault and no live Google calls. Workflow YAML and local guards were checked in development; the first hosted run is separate evidence. GitHub workflow permissions are contents-read and checkout credentials are not persisted. No account connection or repository secrets are needed.
+
+
+Hosted verification: [GitHub Actions run 51507636022](https://github.com/sparaj333/Job-Application-Agent/actions/runs/51507636022) **passed** for code commit `a07a739bc11e18f78a72863081034ba1c6014e30`. Both Python 3.10 core and Python 3.12 with optional Gmail libraries completed synthetic/local-HTTP tests, Python/JavaScript checks, and source packaging successfully. This validates installed SDK configuration/serialization without real Google authorization or OS-keyring access; owner OAuth/keyring/mail and visual Word acceptance remain separate.

@@ -83,7 +83,8 @@ Review the known limitations in PROJECT_STATUS.md, especially exact matching,
 manual eligibility conclusions, explicit evidence-backed authorization date/no-expiry
 choices, incomplete duplicate resolution, and the local-only security model.
 GitHub Actions checks core Python 3.10 and optional Gmail SDK Python 3.12
-with synthetic fixtures; inspect hosted outcomes rather than assuming they passed.
+with synthetic fixtures. Run 51507636022 passed both jobs at code commit
+a07a739bc11e18f78a72863081034ba1c6014e30; inspect subsequent outcomes too.
 Make small, reviewable changes; test the changed behavior; update README,
 PROJECT_STATUS.md, and the source packaging allowlist when files change.
 
