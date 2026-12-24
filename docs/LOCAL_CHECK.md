@@ -76,3 +76,8 @@ Use a synthetic one-role employer announcement with a numeric requisition in bot
 ## Single-job match summary acceptance
 
 Use a synthetic match email with one title/company/city-state block followed by Salary, plus fake tracked View job/feedback/profile/unsubscribe links. Confirm the four visible fields are proposed, tracking URLs are not assigned as a job link, and greeting/background statements do not alter the applicant profile. Re-analyze a saved pending unknown equivalent and verify it gains the same fields without creating a job. Multiple salary blocks and contradictory explicitly labeled positions must not be merged. Copy any real opening URL only through the owner's browser workflow; the parser must make no network request.
+
+
+## Expanded direct discovery
+
+Open Find jobs after restart. Add North Bay & Bay Area employers and technical search terms, confirm the form changes without requests or saved-setting changes, and verify existing sources/custom terms remain. Review locations/strict filtering before saving. Save and find jobs; verify added board runs and errors under search history, cooldown preservation for previously configured sources, and source-linked jobs under Opportunities. Test an Ashby employer board through its normal fixed endpoint: public listed jobs only, full available descriptions, exact supplied compensation, hybrid versus remote retained, and no guessed eligibility. Repeated discovery must preserve manual decisions/listing text. New source endpoints need a real laptop smoke test; fixture/CI success alone does not certify provider availability.

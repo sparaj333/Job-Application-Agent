@@ -14,11 +14,11 @@ Inspected 2026-12-21: empty workspace, Python 3.12.3, SQLite available through P
 Acceptance: offline profile → job → screening → review → tracking/report workflow passes tests; no route can submit an application or contact an employer.
 
 ## Phase 2A — public-feed discovery (implemented; live laptop verification pending)
-- Remotive public remote feed and configured official Greenhouse/global Lever employer boards; GET-only, no arbitrary scraping or applicant data in outbound requests.
+- Remotive public remote feed and configured official Greenhouse/global Lever/Ashby employer boards; GET-only, no arbitrary scraping or applicant data in outbound requests.
 - Opt-in starter employer cards, boundary-aware title vocabulary, one-time interest/location settings, dashboard search action, scheduled checks while the app is running, persisted source cooldowns, and readable run/failure history.
 - Automatic listing-field intake, local suggestion explanations and ranking, original-source links, duplicate preservation, and conservative review flags.
 - Additive schema-2 migration preserving existing records. Synthetic adapter, transport, scheduler, persistence, migration, and route-protection tests. Real feed/browser checks still require the target laptop.
-- Next discovery work: expand verified local employer coverage, improve job-title/location matching, and add permission-reviewed sources without implying a search of every job board.
+- Added Ashby public postings, North Bay/Bay Area source selection (LG, Redwood Credit Union, Atomic Machines, Form Energy), opt-in expanded technical terms, and boundary-aware location matching against both title and location. Six-feed and request/cooldown limits remain. Next: laptop source acceptance and additional reviewed regional coverage, without implying a search of every job board.
 
 ## Phase 2B — local email intake (implemented; browser acceptance pending)
 - User-selected .eml import and opt-in private folder scanning while the app is running. MIME text/HTML extraction, ignored attachments, direct job-link candidates, unverified message-type suggestions.

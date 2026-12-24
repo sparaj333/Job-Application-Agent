@@ -28,7 +28,7 @@ Implemented: verified applicant facts with evidence, manual job intake,
 explainable exact-evidence screening, four classifications, duplicate and
 expiry checks, preparation-review decisions, manual application tracking,
 on-demand reports, private audit/review history, and diagnostic logs.
-Optional automatic discovery reads Remotive and configured employer Greenhouse/Lever
+Optional automatic discovery reads Remotive and configured employer Greenhouse/Lever/Ashby
 public feeds, fills listing details, ranks suggestions locally, and supports
 scheduled checks while the app is running. It is disabled until user-enabled.
 See docs/DISCOVERY.md. Schema 6 adds optional Gmail state to private email proposals/settings/cache and immutable draft revisions and
@@ -57,7 +57,11 @@ background claims are not converted to job links or verified applicant facts. No
 Not implemented: broad internet/all-employer discovery, restricted job-board
 connectors, live Gmail owner acceptance, AI generation, PDF export, live
 submission, employer messaging, off-device scheduling, and database sync.
-Only Remotive, Greenhouse, and global Lever have discovery adapters.
+Remotive, Greenhouse, global Lever, and Ashby have discovery adapters.
+Ashby only accepts explicitly listed jobs with hosted URLs on the configured board.
+Nearby source cards include LG, Redwood Credit Union, Atomic Machines and Form Energy;
+ANYbotics is an individual other-locations choice. Source/term buttons only edit
+the form until saved; existing custom interests/settings are preserved.
 Starter employer cards are opt-in; title expansions suggest roles, never
 establish qualifications or add applicant skills. Other source labels and
 preparation approval must not be presented as working integrations or submissions.

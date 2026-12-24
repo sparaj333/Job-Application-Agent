@@ -26,6 +26,14 @@ class TitleMatchingTests(unittest.TestCase):
         self.assertFalse(contains_phrase('C++ developer', 'C'))
         self.assertFalse(contains_phrase('C# developer', 'C'))
 
+    def test_technical_starter_terms_cover_common_role_abbreviations(self):
+        self.assertTrue(title_matches('QA Engineer I', ['quality assurance']))
+        self.assertTrue(title_matches('IT Intern', ['internship']))
+        self.assertTrue(title_matches('Cyber Security Analyst', ['cybersecurity']))
+        self.assertEqual(career_priority('IT Intern')['rank'], 0)
+        self.assertEqual(career_priority('Internal Operations Analyst')['rank'], 1)
+        self.assertFalse(title_matches('Internal Operations Analyst', ['internship']))
+
     def test_custom_terms_and_programming_language_symbols_are_preserved(self):
         self.assertTrue(title_matches('C++ Developer', ['C++']))
         self.assertTrue(title_matches('C# Developer', ['C#']))

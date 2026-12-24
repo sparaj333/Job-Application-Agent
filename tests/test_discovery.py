@@ -389,7 +389,8 @@ class LeverFeedTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = Store(Path(directory) / 'private')
             service = DiscoveryService(store, Mock())
-            self.assertEqual(len(service.state()['catalog']), 2)
+            self.assertEqual(len(service.state()['catalog']), 5)
+            self.assertEqual(sum(entry['nearby'] for entry in service.state()['catalog']), 4)
             self.assertEqual(len(store.discovery_config()['sources']), 1)
             self.assertFalse(store.discovery_config()['enabled'])
             for entry in STARTER_SOURCES:

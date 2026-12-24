@@ -15,23 +15,36 @@ from .store import canonical_url, validate_job
 
 DEFAULT_TERMS = ['IT support', 'help desk', 'technician', 'software', 'electronics',
                  'manufacturing', 'robotics', 'automation', 'network', 'apprentice',
-                 'trainee', 'junior', 'entry level']
+                 'trainee', 'junior', 'entry level', 'engineering', 'engineer', 'quality assurance',
+                 'test', 'validation', 'devops', 'cybersecurity', 'internship', 'new grad']
 DEFAULT_CONFIG = {'enabled': False, 'scheduled': True, 'interval_hours': 24,
                   'terms': DEFAULT_TERMS, 'locations': [], 'strict_locations': False,
                   'sources': [{'provider': 'remotive', 'board': '', 'employer': 'Remotive', 'enabled': True}]}
 MAX_BYTES = 8_000_000
 MAX_ROWS = 1000
-# Public boards checked against employer careers/hosted boards, 2026-12-23.
+# Public board references checked against employer/provider pages; dates per entry.
 # Opt-in starters: never silently added to an existing user's configuration.
 STARTER_SOURCES = [
     {'provider': 'greenhouse', 'board': 'lgelectronics', 'employer': 'LG Electronics',
      'careers_url': 'https://job-boards.greenhouse.io/lgelectronics',
      'note': 'Electronics, manufacturing, and field-service roles; locations vary.',
-     'reviewed': '2026-12-23'},
+     'reviewed': '2026-12-23', 'nearby': True, 'region': 'North Bay / California service areas'},
     {'provider': 'lever', 'board': 'anybotics', 'employer': 'ANYbotics',
      'careers_url': 'https://www.anybotics.com/about-us/careers/',
      'note': 'Robotics and field-engineering roles, including international locations. Review travel and location restrictions.',
-     'reviewed': '2026-12-23'},
+     'reviewed': '2026-12-23', 'nearby': False, 'region': 'Other locations / international'},
+    {'provider': 'lever', 'board': 'redwoodcu', 'employer': 'Redwood Credit Union',
+     'careers_url': 'https://jobs.lever.co/redwoodcu/',
+     'note': 'North Bay employer with IT and operations teams. Openings and experience requirements vary; check each location and role.',
+     'reviewed': '2026-12-24', 'nearby': True, 'region': 'North Bay: Santa Rosa / Napa and other branches'},
+    {'provider': 'greenhouse', 'board': 'atomicmachines', 'employer': 'Atomic Machines',
+     'careers_url': 'https://www.atomicmachines.com/join',
+     'note': 'Manufacturing, equipment, software, and robotics-related work. Bay Area locations require a commute or relocation decision.',
+     'reviewed': '2026-12-24', 'nearby': True, 'region': 'Bay Area: Emeryville / Santa Clara'},
+    {'provider': 'ashby', 'board': 'formenergy', 'employer': 'Form Energy',
+     'careers_url': 'https://formenergy.com/careers/open-jobs/',
+     'note': 'Battery engineering, testing, and manufacturing. Berkeley and other US locations; review the location of each listing.',
+     'reviewed': '2026-12-24', 'nearby': True, 'region': 'Bay Area: Berkeley; other US sites also listed'},
 ]
 
 
@@ -59,15 +72,15 @@ def validate_config(raw):
     for source in sources:
         if not isinstance(source, dict):
             raise ValueError('Each source must be an object.')
-        provider = choice(source.get('provider'), ('remotive', 'greenhouse', 'lever'))
+        provider = choice(source.get('provider'), ('remotive', 'greenhouse', 'lever', 'ashby'))
         board = text(source.get('board', ''), 80)
-        if provider != 'lever':
+        if provider == 'greenhouse':
             board = board.lower()
         employer = text(source.get('employer', ''), 200)
         if provider == 'remotive':
             board, employer = '', 'Remotive'
         elif not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,79}', board) or not employer:
-            raise ValueError('Employer sources need a name and the board token from their official Greenhouse or Lever careers link.')
+            raise ValueError('Employer sources need a name and the board token from their official Greenhouse, Lever, or Ashby careers link.')
         source = {'provider': provider, 'board': board, 'employer': employer,
                   'enabled': boolean(source.get('enabled', True))}
         key = source_key(source)
@@ -91,6 +104,8 @@ def feed_url(source):
         return 'https://remotive.com/api/remote-jobs?limit=200'
     if source['provider'] == 'lever':
         return f"https://api.lever.co/v0/postings/{source['board']}?mode=json&limit=500"
+    if source['provider'] == 'ashby':
+        return f"https://api.ashbyhq.com/posting-api/job-board/{source['board']}?includeCompensation=true"
     return f"https://boards-api.greenhouse.io/v1/boards/{source['board']}/jobs?content=true"
 
 
@@ -183,6 +198,9 @@ def safe_listing_url(value):
 
 
 def parse_feed(source, payload):
+    if source['provider'] == 'ashby':
+        from .ashby import parse_ashby
+        return parse_ashby(source, payload)
     if source['provider'] == 'lever':
         if not isinstance(payload, list):
             raise ValueError('Unexpected Lever feed format: expected a postings list.')
@@ -281,10 +299,13 @@ def relevance(job, profile, config):
     if expansions:
         reasons.append('Related title wording: ' + '; '.join(expansions) + '. Search suggestion only, not a verified qualification.')
     locations = config['locations'] or profile.get('locations', [])
-    matches_location = any(norm(value) in norm(job['location']) for value in locations)
+    arrangements = {'remote', 'hybrid', 'on-site', 'on site', 'onsite'}
+    matches_location = any(contains_phrase(job['location'], value) or
+                           (norm(value) not in arrangements and contains_phrase(job['title'], value))
+                           for value in locations)
     if matches_location:
         score += 5
-        reasons.append('Location text matches a saved preference; verify the actual work arrangement.')
+        reasons.append('A saved location appears in the listing location or title; verify the actual work arrangement.')
     elif locations:
         reasons.append('Location or remote geographic eligibility needs review.')
         if config['strict_locations'] and job['location']:
@@ -318,6 +339,7 @@ class DiscoveryService:
         state = self.store.discovery_state()
         state['running'] = self.lock.locked()
         state['catalog'] = STARTER_SOURCES
+        state['starter_terms'] = DEFAULT_TERMS
         return state
 
     def start(self):

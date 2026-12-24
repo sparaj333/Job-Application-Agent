@@ -2,7 +2,7 @@
 
 A local Python + SQLite application for finding and managing realistic job opportunities. **The local foundation, public-feed discovery, local email intake, application drafts/review, and local reminders/scheduled daily snapshots are implemented.** Its core uses no third-party Python dependencies; optional direct Gmail needs OAuth/keyring libraries. Optional, read-only public feeds find listings and fill their details automatically; qualification matching happens locally. Applications and employer messages remain disabled.
 
-Open **Setup guide** in the dashboard for a walkthrough, then **Find jobs → Save and find jobs** to start. Sources include Remotive's public remote-job feed and official employer Greenhouse/Lever boards. Use **Add starter employers** to add LG Electronics and ANYbotics without looking up tokens, then **Save and find jobs**. Scheduled checks run while the laptop and app are on. See [automatic discovery](docs/DISCOVERY.md) for setup, coverage, source terms, and limitations. Selected `.eml` files can now be analyzed under **Email inbox**, with an optional private-folder watcher and explicit proposal review. Local resume/cover-letter drafts and reviewed screening answers are available under **Application drafts**. Optional read-only Gmail is available with [local setup](docs/GMAIL_SETUP.md); Guided manual application handoff is available for approved drafts; PDF export and automatic submissions remain planned in [PLAN.md](PLAN.md).
+Open **Setup guide** in the dashboard for a walkthrough, then **Find jobs → Save and find jobs** to start. Sources include Remotive's public remote-job feed and official employer Greenhouse/Lever/Ashby boards. Use **Add North Bay & Bay Area employers** for LG Electronics, Redwood Credit Union, Atomic Machines and Form Energy; optionally add technical search terms, then **Save and find jobs**. Scheduled checks run while the laptop and app are on. See [automatic discovery](docs/DISCOVERY.md) for setup, coverage, source terms, and limitations. Selected `.eml` files can now be analyzed under **Email inbox**, with an optional private-folder watcher and explicit proposal review. Local resume/cover-letter drafts and reviewed screening answers are available under **Application drafts**. Optional read-only Gmail is available with [local setup](docs/GMAIL_SETUP.md); Guided manual application handoff is available for approved drafts; PDF export and automatic submissions remain planned in [PLAN.md](PLAN.md).
 
 ## Project documentation
 
@@ -57,7 +57,7 @@ See [GitHub and Dell setup](docs/GITHUB_SETUP.md) to publish the source, run it 
 
 ## Sources
 
-Automatic discovery supports Remotive's public remote feed and configured employer Greenhouse and Lever Job Boards. Starter employer feeds are opt-in; no new employers are silently enabled on existing installations. See [provider details and request limits](docs/DISCOVERY.md). The app sends only fixed public GET requests; no applicant details are sent. Discovery is disabled until you enable it in the dashboard.
+Automatic discovery supports Remotive's public remote feed and configured employer Greenhouse, Lever and Ashby public boards. Starter employer feeds are opt-in; no new employers are silently enabled on existing installations. See [provider details and request limits](docs/DISCOVERY.md). The app sends only fixed public GET requests; no applicant details are sent. Discovery is disabled until you enable it in the dashboard.
 
 Manual intake also supports Indeed, LinkedIn, Handshake, Gmail, Keysight, Sonoma County Job Link, CalJOBS, and other sources. These source labels do not imply automated integrations. Always use each source's permitted workflow. Job-board account automation, arbitrary scraping, access-control bypass, and automatic closure inference are absent. Only the separately enabled Gmail connector can read an authorized online mailbox.
 
@@ -95,6 +95,7 @@ HTTP workflow tests run both through in-memory HTTP requests and a real ephemera
 - `jobagent/matching.py`: boundary-aware technical title vocabulary for suggestions; does not verify qualifications.
 - `jobagent/discovery.py`: read-only feed adapters, local relevance suggestions, and background scheduling.
 - `jobagent/screening.py`: deterministic, explainable qualification/eligibility triage.
+- `jobagent/ashby.py`: published Ashby board parsing, listed-only visibility, provider URL checks, supplied description/location/pay.
 - `jobagent/store.py`: validation, versioned schema, atomic persistence/audit, duplicates, tracking, reports.
 - `jobagent/server.py`: loopback HTTP service, request protections, fixed asset/API routes.
 - `jobagent/static/`: responsive dashboard with profile, jobs, review queue, reports, and audit views.

@@ -16,6 +16,9 @@ ROLE_GROUPS = (
     ('apprentice', 'apprenticeship'),
     ('trainee', 'training program'),
     ('entry level', 'entrylevel', 'early career'),
+    ('qa', 'quality assurance'),
+    ('intern', 'internship'),
+    ('cybersecurity', 'cyber security', 'information security'),
 )
 
 
@@ -53,7 +56,7 @@ def career_priority(title):
                    r'\b(?:tier|level)\s*(?:[3-9]|iii|iv|v)\b|'
                    r'\b(?:engineer|developer|technician|analyst)\s+(?:[3-9]|iii|iv|v)\b')
     entry = (r'\b(?:junior|jr|entry level|entrylevel|early career|trainee|apprentice|apprenticeship|'
-             r'new grad|new graduate|graduate engineer|graduate developer)\b|'
+             r'new grad|new graduate|graduate engineer|graduate developer|intern|internship)\b|'
              r'\b(?:tier|level)\s*(?:1|i)\b|'
              r'\b(?:engineer|developer|technician|analyst)\s+(?:1|i)\b')
     if re.search(experienced, title):

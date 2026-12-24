@@ -141,7 +141,14 @@ async function init() {
   $('#discovery-form').addEventListener('submit', saveDiscovery);
   $('#refresh-discovery').addEventListener('click', safe(() => loadDiscovery()));
   $('#add-employer-feed').addEventListener('click', () => addEmployerFeed());
-  $('#add-starter-feeds').addEventListener('click', () => { const count = sourceCatalog.filter(addStarterSource).length; notify(count + ' starter employer feed(s) added to this form. Save and find jobs to start.'); });
+  $('#add-technical-terms').addEventListener('click', () => {
+    const input = $('#discovery-form').elements.terms; const terms = split(input.value); const existing = new Set(terms.map(value => value.toLowerCase()));
+    if (terms.length > 30) { notify('Keep at most 30 existing interests before adding starter terms.', true); return; }
+    const additions = technicalStarterTerms.filter(value => !existing.has(value.toLowerCase())).slice(0, 30 - terms.length);
+    input.value = [...terms, ...additions].join('\n'); notify(additions.length + ' search term(s) added to this form. Save and find jobs to use them. Your profile facts were not changed.');
+  });
+
+  $('#add-starter-feeds').addEventListener('click', () => { const count = sourceCatalog.filter(source => source.nearby).filter(addStarterSource).length; notify(count + ' nearby employer feed(s) added to this form. Save and find jobs to start.'); });
   $('#add-job').addEventListener('click', () => editJob()); $('#job-form').addEventListener('submit', saveJob);
   $('#close-job').addEventListener('click', () => $('#job-dialog').close()); $('#close-detail').addEventListener('click', () => $('#detail-dialog').close());
   $('#refresh-reminders').addEventListener('click', safe(() => loadReminders()));
@@ -176,10 +183,11 @@ async function init() {
 
 let discoveryPoll = null;
 let sourceCatalog = [];
+let technicalStarterTerms = [];
 function addEmployerFeed(source = {}) {
   if (document.querySelectorAll('.feed-row').length >= 5) { notify('At most five employer feeds can be added alongside Remotive.', true); return false; }
   const row = node('div', undefined, 'feed-row');
-  const provider = node('select'); provider.setAttribute('aria-label', 'Employer feed provider'); provider.append(option('greenhouse', 'Greenhouse'), option('lever', 'Lever')); provider.value = source.provider || 'greenhouse';
+  const provider = node('select'); provider.setAttribute('aria-label', 'Employer feed provider'); provider.append(option('greenhouse', 'Greenhouse'), option('lever', 'Lever'), option('ashby', 'Ashby')); provider.value = source.provider || 'greenhouse';
   const employer = node('input'); employer.value = source.employer || ''; employer.placeholder = 'Employer name'; employer.maxLength = 200; employer.setAttribute('aria-label', 'Feed employer name');
   const board = node('input'); board.value = source.board || ''; board.placeholder = 'Public board token'; board.maxLength = 80; board.setAttribute('aria-label', 'Public board token');
   const label = node('label', undefined, 'check'); const enabled = node('input'); enabled.type = 'checkbox'; enabled.checked = source.enabled !== false; label.append(enabled, document.createTextNode('Enabled'));
@@ -194,7 +202,7 @@ function addStarterSource(source) {
 }
 function renderSourceCatalog() {
   $('#source-catalog').replaceChildren(...sourceCatalog.map(source => {
-    const card = node('article', undefined, 'panel'); card.append(node('h3', source.employer), node('p', source.note, 'hint'));
+    const card = node('article', undefined, 'panel'); card.append(node('h3', source.employer), node('p', source.region || 'Review locations', 'eyebrow'), node('p', source.note, 'hint'));
     const link = node('a', 'Official careers / public board ↗', 'source-link'); link.href = source.careers_url; link.target = '_blank'; link.rel = 'noopener noreferrer'; card.append(link);
     card.append(button('Add this employer', () => { const added = addStarterSource(source); notify(added ? source.employer + ' added to this form. Save and find jobs to use it.' : 'This employer is already selected, or the feed limit has been reached.'); })); return card;
   }));
@@ -210,7 +218,7 @@ function renderDiscoveryConfig(config) {
 }
 async function loadDiscovery(renderConfig = false) {
   const data = await api('/api/discovery');
-  sourceCatalog = data.catalog || []; renderSourceCatalog();
+  sourceCatalog = data.catalog || []; technicalStarterTerms = data.starter_terms || []; renderSourceCatalog();
   if (renderConfig) renderDiscoveryConfig(data.config);
   $('#discovery-status').textContent = data.running ? 'Searching public job feeds… Results will appear automatically.' : data.config.enabled ? 'Discovery enabled. New searches respect the next-check times below.' : 'Discovery is off. Save and find jobs to start.';
   $('#feed-status').replaceChildren(...data.config.sources.map(source => {
