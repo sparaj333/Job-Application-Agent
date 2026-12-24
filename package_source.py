@@ -14,7 +14,7 @@ SOURCE_FILES = (
     'jobagent/static/index.html', 'jobagent/static/app.js',
     'jobagent/static/style.css',
     'tests/test_agent.py', 'tests/test_diagnostics.py', 'tests/test_discovery.py', 'tests/test_matching.py', 'tests/test_mail_intake.py', 'tests/test_materials.py', 'tests/test_documents.py', 'tests/test_reminders.py', 'tests/test_authorization.py',
-    'docs/GITHUB_SETUP.md', 'docs/LOCAL_CHECK.md', 'docs/HANDOFF_PROMPT.md', 'docs/DISCOVERY.md', 'docs/EMAIL_INTAKE.md', 'docs/APPLICATION_DRAFTS.md', 'docs/REMINDERS_REPORTS.md',
+    'docs/GITHUB_SETUP.md', 'docs/SETUP_GUIDE.md', 'docs/GMAIL_INTEGRATION_PLAN.md', 'docs/LOCAL_CHECK.md', 'docs/HANDOFF_PROMPT.md', 'docs/DISCOVERY.md', 'docs/EMAIL_INTAKE.md', 'docs/APPLICATION_DRAFTS.md', 'docs/REMINDERS_REPORTS.md',
 )
 
 

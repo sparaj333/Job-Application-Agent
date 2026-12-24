@@ -14,7 +14,9 @@ is a dated snapshot and can become stale. Preserve existing user changes.
 
 Current stage: Phase 1, public-feed discovery increments, local email-file
 intake, versioned application drafts, and local reminders/daily snapshots are implemented using Python standard library + SQLite
-and plain HTML/CSS/JavaScript. There are no third-party Python dependencies.
+and plain HTML/CSS/JavaScript. Basic Word exports and the Setup guide are available. Direct Gmail prerequisites
+are documented in docs/GMAIL_INTEGRATION_PLAN.md, but no live client is implemented.
+There are no third-party Python dependencies.
 The dashboard runs on IPv4 loopback at http://127.0.0.1:8765. Start it with
 python3 start.py. Run checks with python3 start.py --check or
 python3 -m unittest discover -s tests -v.

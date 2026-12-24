@@ -3,9 +3,19 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Job search workspace</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
 <body>
 <header><div><span class="eyebrow">PERSONAL WORKSPACE · JOB DISCOVERY</span><h1>Move your search forward.</h1><p>Find a realistic next step. Keep the evidence and the decisions together.</p></div><span class="pill">Local workspace · submissions off</span></header>
-<nav aria-label="Workspace"><button data-tab="opportunities" class="active">Opportunities</button><button data-tab="discovery">Find jobs</button><button data-tab="email">Email inbox</button><button data-tab="packages">Application drafts</button><button data-tab="profile">Applicant profile</button><button data-tab="reminders">Reminders</button><button data-tab="report">Daily report</button><button data-tab="audit">Audit log</button></nav>
+<nav aria-label="Workspace"><button data-tab="opportunities" class="active">Opportunities</button><button data-tab="discovery">Find jobs</button><button data-tab="email">Email inbox</button><button data-tab="packages">Application drafts</button><button data-tab="profile">Applicant profile</button><button data-tab="reminders">Reminders</button><button data-tab="report">Daily report</button><button data-tab="audit">Audit log</button><button data-tab="setup">Setup guide</button></nav>
 <div id="notice" role="status" aria-live="polite"></div>
 <main>
+<section id="setup" class="tab" hidden>
+<div class="section-head"><div><h2>Setup and next steps</h2><p>A guide to using the tools already built and the integrations still planned.</p></div></div>
+<div id="setup-summary" class="panel"></div>
+<div class="cards" id="setup-steps"></div>
+<div class="panel"><h3>When does automation run?</h3><p>Public-feed searches, the optional email-folder reader, and scheduled reports run only while this app and laptop are on. Enable each feature in its own tab. Closing this browser tab leaves the Python process running; stopping Python, shutting down, or suspending the laptop stops its checks. There is no installed background service.</p><p>Job suggestions still need your review of requirements, eligibility, listing availability, and application content. This app cannot send applications or employer messages.</p></div>
+<div class="panel"><h3>Restart the dashboard on your HP laptop</h3><ol><li>In the Ubuntu terminal running the dashboard, press <strong>Ctrl+C</strong> once. This stops the app.</li><li>Run the commands below in that terminal.</li><li>Keep it open, visit <strong>http://127.0.0.1:8765</strong>, and refresh with <strong>Ctrl+Shift+R</strong>.</li></ol><pre>cd ~/Job-Application-Agent
+python3 start.py</pre><p>If the port is already in use, check the other terminal for an existing dashboard and stop that copy first. Start one copy from the folder containing the updated source. On another laptop, use the folder where you cloned the project.</p></div>
+<div class="panel"><h3>Private data, logs, and GitHub</h3><p>By default, private records are at <code>~/.local/share/job-agent</code> and startup/error logs from <code>start.py</code> are at <code>~/.local/state/job-agent/logs</code>. XDG environment settings or a custom data directory can change these paths. The terminal prints the active paths. Logs from earlier runs remain available; do not upload private records or raw logs to public GitHub.</p><p>GitHub carries source and documentation. A clone on your Dell starts with its own private database; Git does not synchronize applicant records or saved approvals. Review the repository's README, PROJECT_STATUS.md, and docs/GITHUB_SETUP.md for the second-laptop workflow.</p></div>
+</section>
+
 <section id="opportunities" class="tab">
 <div class="section-head"><div><h2>Your opportunities</h2><p>Discover jobs from public feeds, compare them locally, and review your next step.</p></div><div class="actions"><button id="open-discovery" class="primary">Find jobs for me</button><button id="add-job">+ Add a job manually</button></div></div>
 <div id="metrics" class="metrics"></div>

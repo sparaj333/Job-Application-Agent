@@ -12,6 +12,8 @@ The source repository is intended to be **public** at <https://github.com/sparaj
 
 The main use case is an older Ubuntu laptop with approximately 6 GB RAM. Keep the implementation lightweight. There are no third-party Python dependencies, containers, cloud backend, API keys, or required account connections for Phase 1.
 
+The dashboard **Setup guide** explains the ordered workflow, saved profile/job counts, background-process limits, restart commands, and private data versus source. It only refreshes local records; it does not enable integrations. See [SETUP_GUIDE.md](docs/SETUP_GUIDE.md). The [read-only Gmail design](docs/GMAIL_INTEGRATION_PLAN.md) records prerequisites; no live Gmail client exists yet.
+
 ## Capability status
 
 | Area | Implemented now | Remaining work |
@@ -261,7 +263,7 @@ Future connectors must use documented, permitted APIs/workflows. Do not bypass C
 2. Complete laptop acceptance for explicit authorization-record choices and local package approvals. Do not guess legal answers or broaden eligibility conclusions.
 3. Decide the primary working Git checkout, verify clean source-only commits, and add lightweight CI using synthetic fixtures. Choose a license if external reuse is intended.
 4. Expand employer coverage and implement Phase 2C live read-only mailbox authorization with secure OAuth storage and user-selected labels/date bounds. Reuse the existing private email-proposal review queue and add provider-message idempotency. Local .eml export/import remains a supported offline path.
-5. Extend Phase 3 with richer verified-fact tailoring, interoperable document formats, and reviewed provider adapters while retaining immutable revisions and exact-content local approval.
+5. Extend Phase 3 with richer verified-fact tailoring, PDF layout, and reviewed provider adapters while retaining immutable revisions and exact-content local approval.
 6. Implement Phase 4 only for documented permitted methods, with explicit per-action approval, duplicate-submission controls, and confirmation evidence. Add local scheduling without automatic employer messages.
 
 See [PLAN.md](PLAN.md) for the full phase plan and [the continuation prompt](docs/HANDOFF_PROMPT.md) to transfer this context.

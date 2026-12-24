@@ -44,3 +44,8 @@ With synthetic profile data only, leave the validity date blank and no-expiry un
 ## Word download acceptance
 
 Approve a synthetic package, then download the resume, letter, and answers in Word and Markdown. Open `.docx` in LibreOffice or Microsoft Word; inspect headings, bullet text, non-ASCII characters, line breaks, and page layout. Private proof/review/authorization notes must be absent. Unsupported Markdown is literal text. Check that unapproved, stale, superseded, expired, or unresolved packages cannot download Word either. Development ZIP/XML and in-memory route tests do not substitute for this visual check.
+
+
+## Setup guide acceptance
+
+Open Setup guide after saving synthetic facts/jobs. Confirm displayed counts match saved data, each Open button reaches its tab, no eligibility values appear in the summary, the nav scrolls on a narrow screen, and visits do not enable discovery/email/report settings. Confirm the restart and private-path guidance matches the active laptop configuration.

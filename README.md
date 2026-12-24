@@ -2,9 +2,12 @@
 
 A local Python + SQLite application for finding and managing realistic job opportunities. **The local foundation, public-feed discovery, local email intake, application drafts/review, and local reminders/scheduled daily snapshots are implemented.** It uses no third-party Python dependencies. Optional, read-only public feeds find listings and fill their details automatically; qualification matching happens locally. Applications and employer messages remain disabled.
 
-Open **Find jobs → Save and find jobs** to start. Sources include Remotive's public remote-job feed and official employer Greenhouse/Lever boards. Use **Add starter employers** to add LG Electronics and ANYbotics without looking up tokens, then **Save and find jobs**. Scheduled checks run while the laptop and app are on. See [automatic discovery](docs/DISCOVERY.md) for setup, coverage, source terms, and limitations. Selected `.eml` files can now be analyzed under **Email inbox**, with an optional private-folder watcher and explicit proposal review. Local resume/cover-letter drafts and reviewed screening answers are available under **Application drafts**. Direct Gmail synchronization, PDF export, and submission assistance remain planned in [PLAN.md](PLAN.md).
+Open **Setup guide** in the dashboard for a walkthrough, then **Find jobs → Save and find jobs** to start. Sources include Remotive's public remote-job feed and official employer Greenhouse/Lever boards. Use **Add starter employers** to add LG Electronics and ANYbotics without looking up tokens, then **Save and find jobs**. Scheduled checks run while the laptop and app are on. See [automatic discovery](docs/DISCOVERY.md) for setup, coverage, source terms, and limitations. Selected `.eml` files can now be analyzed under **Email inbox**, with an optional private-folder watcher and explicit proposal review. Local resume/cover-letter drafts and reviewed screening answers are available under **Application drafts**. Direct Gmail synchronization, PDF export, and submission assistance remain planned in [PLAN.md](PLAN.md).
 
 ## Project documentation
+
+- **[Setup and current automation](docs/SETUP_GUIDE.md):** ordered workflow, restart instructions, private files, and remaining work.
+- **[Read-only Gmail integration plan](docs/GMAIL_INTEGRATION_PLAN.md):** prerequisites and security design; direct Gmail is not connected.
 
 - **[Reminders and saved reports](docs/REMINDERS_REPORTS.md):** local follow-up tasks, snooze/completion, scheduled private snapshots.
 - **[Application drafts and approvals](docs/APPLICATION_DRAFTS.md):** verified-fact templates, screening answers, revision history, local Word/Markdown downloads.

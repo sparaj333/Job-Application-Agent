@@ -124,6 +124,7 @@ async function audit() { const events = await api('/api/audit'); $('#audit-conte
 async function tab(name) {
   for (const el of document.querySelectorAll('.tab')) el.hidden = el.id !== name;
   for (const el of document.querySelectorAll('nav button')) el.classList.toggle('active', el.dataset.tab === name);
+  if (name === 'setup') await loadSetup();
   if (name === 'reminders') await loadReminders(true);
   if (name === 'packages') await loadPackages(true);
   if (name === 'email') await loadEmail(true);
@@ -420,3 +421,20 @@ async function showSavedReport(id) {
 }
 
 safe(init)();
+
+async function loadSetup() {
+  await refresh();
+  const facts = state.profile.facts || [];
+  const verified = facts.filter(fact => fact.verified);
+  const shareable = verified.filter(fact => fact.shareable && ['skill', 'education', 'experience', 'certification'].includes(fact.category));
+  $('#setup-summary').replaceChildren(node('h3', 'Your saved workspace'), node('p', `${state.jobs.length} opportunity record(s) · ${verified.length} verified fact(s) · ${shareable.length} fact(s) allowed in drafts.`), node('p', 'Identity/contact confirmation: ' + (state.profile.identity_confirmed ? 'saved' : 'still needed for document approval') + '. These counts do not establish job eligibility or readiness to submit.', 'hint'));
+  const steps = [
+    ['1. Save verified facts', 'profile', 'Add precise facts and evidence, set location preferences, and explicitly allow the facts you want used in drafts. Privately review authorization details without guessing eligibility answers.'],
+    ['2. Enable supported job feeds', 'discovery', 'Set job interests, choose supported public sources or add starter employers, then Save and find jobs. The app fills listing details and ranks suggestions locally. Other job boards remain manual or email sources.'],
+    ['3. Bring in job-alert emails', 'email', 'Import selected .eml files or enable a private folder watcher. Review every proposal before saving a job or changing tracking. Direct Gmail synchronization is planned; a Gmail connection in ChatGPT does not connect this local app.'],
+    ['4. Review application drafts', 'packages', 'Confirm identity and shareable verified facts, review listing requirements and eligibility, then generate and review the exact resume, letter, and screening answers. Approved revisions download as Word or Markdown.'],
+    ['5. Plan your follow-ups', 'reminders', 'Choose dates for local tasks. Completing or snoozing a task does not contact an employer or change an application approval.'],
+    ['6. Schedule private reports', 'report', 'View deadlines and pending work, optionally enable one daily saved snapshot, and check recorded feed errors. Reports are stored locally, not emailed.']
+  ];
+  $('#setup-steps').replaceChildren(...steps.map(([title, destination, description]) => { const card = node('article', undefined, 'card'); card.append(node('h3', title), node('p', description), button('Open →', safe(() => tab(destination)))); return card; }));
+}
