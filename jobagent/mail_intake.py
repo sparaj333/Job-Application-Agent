@@ -101,7 +101,7 @@ def classify(subject, body):
         ('rejection', r'not (?:moving|move) forward|not selected|unsuccessful|unfortunately|position (?:has been |is )?filled'),
         ('interview', r'interview invitation|invite.{0,60}interview|schedule.{0,60}interview|interview availability'),
         ('confirmation', r'application (?:received|confirmation)|thank(?:s| you) for applying|received your application'),
-        ('job_alert', r'job alerts?|new jobs|recommended jobs|jobs for you|job recommendations'),
+        ('job_alert', r'job alerts?|new jobs|recommended jobs|jobs for you|job recommendations|new employment opportunities|new position is available for your consideration'),
         ('recruiter', r'recruiter|talent acquisition|reaching out|opportunity.{0,40}discuss'),
     )
     def matches(value):
@@ -109,6 +109,44 @@ def classify(subject, body):
     candidates = matches(subject) or matches(body[:5000])
     kind = candidates[0] if candidates else 'unknown'
     return kind, candidates
+
+
+
+def text_fields(subject, body, allow_announcement=False):
+    """Extract explicit unverified details; repeated fields stay ambiguous."""
+    fields = {}
+    for line in body.splitlines():
+        match = re.match(r'^\s*(Employer|Company|Position|Job title|Role|Location|Salary|Requisition ID)\s*:\s*(.+)$', line, re.I)
+        if match:
+            key = {'company':'employer', 'position':'title', 'job title':'title',
+                   'role':'title', 'requisition id':'requisition_id'}.get(match[1].casefold(), match[1].casefold())
+            fields[key] = match[2].strip() if key not in fields else ''
+    if not allow_announcement:
+        return fields
+    # A narrow employer-alert template. Do not infer a role from a sender,
+    # footer, generic Apply button, or an arbitrary email subject.
+    announced = re.findall(r'following new position is available for your consideration:[ \t]*\r?\n[ \t]*([^\r\n]{1,340})', body, re.I)
+    if len(announced) != 1:
+        return fields
+    role = announced[0].strip().rstrip('.')
+    identity = re.fullmatch(r'(.{1,300})-([0-9]{1,20})', role)
+    title, requisition = (identity.group(1).strip(), identity.group(2)) if identity else (role, '')
+    if not title or len(title)>300 or norm(title) in ('apply now','view job','click here','sincerely,'):
+        return fields
+    subject_identity = re.fullmatch(r'\s*(?:re:\s*)?([0-9]{1,20})-(.{1,300})\s*', subject, re.I)
+    if subject_identity and (not requisition or subject_identity.group(1) != requisition or norm(subject_identity.group(2)) != norm(title)):
+        return fields  # Conflicting subject/body identifiers need human review.
+    fields.setdefault('title', title)
+    if requisition:
+        fields.setdefault('requisition_id', requisition)
+    employers = []
+    for line in body.splitlines():
+        signoff = re.fullmatch(r"\s*(.{1,300}?)(?:['’]s)\s+Recruitment\s*", line, re.I)
+        if signoff:
+            employers.append(signoff.group(1).strip())
+    if len(set(employers)) == 1:
+        fields.setdefault('employer', employers[0])
+    return fields
 
 
 def parse_email(raw, filename=''):
@@ -170,15 +208,9 @@ def parse_email(raw, filename=''):
         warnings.append('Email preview was truncated; review the original for complete information.')
     if len(signals) > 1:
         warnings.append('Multiple message-type patterns found; the suggested type may be wrong.')
-    if links and not unique:
+    if (links or kind == 'job_alert') and not unique:
         warnings.append('No direct job links recognized. Tracking, account, and non-job links are not followed.')
-    fields = {}
-    for line in body.splitlines():
-        match = re.match(r'^\s*(Employer|Company|Position|Job title|Role|Location|Salary)\s*:\s*(.+)$', line, re.I)
-        if match:
-            key = {'company': 'employer', 'position': 'title', 'job title': 'title', 'role': 'title'}.get(match[1].casefold(), match[1].casefold())
-            # Repeated fields in a digest are ambiguous, so never choose one silently.
-            fields[key] = match[2].strip() if key not in fields else ''
+    fields = text_fields(subject, body, allow_announcement=kind == 'job_alert')
     proposals = []
     if kind == 'job_alert':
         for url, label in unique.items():
@@ -189,12 +221,14 @@ def parse_email(raw, filename=''):
                 title, employer = fields.get('title') or title, fields.get('employer') or employer
             proposals.append({'kind': 'job_alert', 'payload': {
                 'url': url, 'title': title[:300], 'employer': employer[:300],
+                'requisition_id': fields.get('requisition_id', '') if len(unique) == 1 else '',
                 'location': fields.get('location', '')[:500] if len(unique) == 1 else '',
                 'salary': fields.get('salary', '')[:1000] if len(unique) == 1 else '',
                 'suggested_status': '', 'reason': 'Direct job link found; listing details and eligibility require review.'}})
     if not proposals:
         proposals.append({'kind': kind, 'payload': {'url': next(iter(unique), ''),
             'title': fields.get('title', '')[:300], 'employer': fields.get('employer', '')[:300],
+            'requisition_id': fields.get('requisition_id', ''),
             'location': '', 'salary': '',
             'suggested_status': {'confirmation': 'applied', 'interview': 'interview', 'rejection': 'rejected'}.get(kind, ''),
             'reason': 'Suggested message type from text patterns only; choose the correct job and confirm any change.'}})

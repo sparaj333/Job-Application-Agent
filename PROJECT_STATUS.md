@@ -295,3 +295,6 @@ Hosted verification: [GitHub Actions run 51507636022](https://github.com/sparaj3
 
 
 Gmail readiness fix: sync checks now verify optional imports before claiming a provider slot. The dashboard explicitly gives the `.venv/bin/python start.py` restart command when launched under the wrong Python. A guarded, audited retry handles only a prior exact missing-dependency failure with matching completed history and all-zero counts, after readiness succeeds. It does not reset real provider cooldowns or backoff. No schema change or credential migration is required. Focused validation uses synthetic mailbox/vault data; no owner mailbox or keyring is read by development checks.
+
+
+Employer-alert parsing increment: explicit single-position announcements now produce unverified title/requisition/employer proposals even without a recognized job link. Pending unknown proposals have an audited saved-text re-analysis action, with reviewed items and existing proposed fields preserved. No network request, job creation, tracking change, schema migration, or hidden-link reconstruction occurs during re-analysis. Missing URLs still require the owner to supply the original opening link. Synthetic fixtures use fictional employers and no owner email/profile text. See [EMAIL_INTAKE.md](docs/EMAIL_INTAKE.md).

@@ -217,10 +217,11 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.store.import_email(decode_upload(raw), raw.get('filename', ''))
             elif self.path.startswith('/api/email/events/'):
                 parts = self.path.strip('/').split('/')
-                if len(parts) != 5 or parts[4] != 'review':
+                if len(parts) != 5 or parts[4] not in ('review','reanalyze'):
                     self.reply(404, {'error': 'Email review route not found.'})
                     return
-                result = self.server.store.review_email_event(int(parts[3]), raw)
+                result = (self.server.store.reanalyze_email_event(int(parts[3])) if parts[4] == 'reanalyze'
+                          else self.server.store.review_email_event(int(parts[3]), raw))
             elif self.path.startswith('/api/packages/'):
                 parts = self.path.strip('/').split('/')
                 if len(parts) != 4 or parts[3] not in ('edit', 'approve'):

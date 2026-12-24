@@ -66,3 +66,8 @@ Within the same classification/field group, compare Tier I and Tier III service 
 ## Gmail interpreter readiness
 
 With synthetic configuration, run the dashboard under a Python environment without the optional Gmail libraries: Check Gmail must reject locally before claiming a provider slot. Restart under the configured virtual environment and verify the dependency warning clears. For a previous version's exact missing-library failed run, a readiness-checked manual retry is allowed only when the matching finished run has all-zero counts; the old failure remains in history and the retry is audited. Provider-denial, rate-limit, successful-empty and nonzero-count histories must keep their cooldown. No credentials need to be re-entered merely to change the dashboard's Python interpreter.
+
+
+## Employer alert and saved-proposal re-analysis
+
+Use a synthetic one-role employer announcement with a numeric requisition in both body and subject. Confirm it is classified as job_alert, exact title/requisition/employer sign-off appear for review, and no application status is inferred. For a legacy pending unknown proposal, Re-analyze saved text should update that same proposal without creating a job or fetching email. No URL should be invented from Apply Now text. A blank original URL must block job creation; a reviewed/dismissed event must reject re-analysis. Conflicting subject/body IDs and multiple announcements must not silently choose a role or employer. Re-run has no duplicate proposal effect. The supported template does not guarantee extraction from arbitrary digests.

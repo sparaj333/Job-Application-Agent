@@ -331,6 +331,22 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.request('POST', f"/api/email/events/{event['id']}/review", {'action': 'dismiss'})[0], 200)
         self.assertEqual(self.store.pending_email_count(), 0)
 
+    def test_pending_email_reanalysis_routes_require_csrf_and_preserve_review(self):
+        from test_mail_intake import mail, employer_notice
+        self.login()
+        self.store.import_email(mail(subject='Re: 9001-HOUSEMAN', body=employer_notice()))
+        event_id = self.store.email_state()['events'][0]['id']
+        with self.store.connect() as db:
+            db.execute("UPDATE email_events SET kind='unknown' WHERE id=?", (event_id,))
+        path = f'/api/email/events/{event_id}/reanalyze'
+        self.assertEqual(self.request('POST', path, {}, {'X-CSRF-Token':''})[0], 403)
+        code, _, body = self.request('POST', path, {})
+        self.assertEqual(code, 200)
+        self.assertTrue(json.loads(body)['changed'])
+        self.assertEqual(self.store.jobs(), [])
+        self.store.review_email_event(event_id, {'action':'dismiss'})
+        self.assertEqual(self.request('POST', path, {})[0], 400)
+
     def test_gmail_routes_require_session_consent_and_connection(self):
         self.assertEqual(self.request('GET', '/api/gmail')[0], 401)
         self.login()

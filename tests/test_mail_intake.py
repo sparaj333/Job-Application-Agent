@@ -25,6 +25,13 @@ def mail(subject='Job alert', body=None, html=None, identifier='<synthetic@examp
     return message.as_bytes()
 
 
+def employer_notice():
+    return ('Dear applicant:\nYou requested that we notify you of new employment opportunities that match your requirements.\n'
+            'The following new position is available for your consideration:\nHOUSEMAN-9001.\n'
+            'To view this opening, click on the link below:\nApply Now\nSincerely,\n'
+            "Example Resort & Casino's Recruitment\nStop Notifications\nRemove Me\n")
+
+
 class MailParserTests(unittest.TestCase):
     def test_plain_alert_extracts_explicit_details_and_direct_job_link(self):
         parsed = parse_email(mail(), 'alert.eml')
@@ -41,6 +48,30 @@ class MailParserTests(unittest.TestCase):
         self.assertEqual(len(parsed['proposals']), 2)
         self.assertEqual(parsed['proposals'][0]['payload']['employer'], 'Example One')
         self.assertEqual(parsed['proposals'][1]['payload']['employer'], 'Example Two')
+
+    def test_employer_notice_without_retained_link_is_a_job_alert_not_a_confirmation(self):
+        parsed = parse_email(mail(subject='Re: 9001-HOUSEMAN', body=employer_notice()))
+        event = parsed['proposals'][0]
+        self.assertEqual(event['kind'], 'job_alert')
+        self.assertEqual(event['payload']['title'], 'HOUSEMAN')
+        self.assertEqual(event['payload']['requisition_id'], '9001')
+        self.assertEqual(event['payload']['employer'], 'Example Resort & Casino')
+        self.assertEqual(event['payload']['url'], '')
+        self.assertEqual(event['payload']['suggested_status'], '')
+        self.assertTrue(any('No direct job links' in warning for warning in parsed['warnings']))
+
+    def test_conflicting_or_multiple_announcements_do_not_choose_a_role(self):
+        for subject, body in [('Re: 9002-HOUSEMAN', employer_notice()),
+                              ('New employment opportunities', employer_notice()+employer_notice().replace('HOUSEMAN-9001','TECHNICIAN-9002'))]:
+            event = parse_email(mail(subject=subject, body=body))['proposals'][0]
+            self.assertEqual(event['payload']['title'], '')
+            self.assertEqual(event['payload']['employer'], '')
+            self.assertFalse(event['payload']['url'])
+
+    def test_rejection_subject_does_not_become_a_new_alert_from_quoted_template(self):
+        event = parse_email(mail(subject='Unfortunately not selected', body=employer_notice()))['proposals'][0]
+        self.assertEqual(event['kind'], 'rejection')
+        self.assertEqual(event['payload']['title'], '')
 
     def test_attachments_attached_messages_and_html_scripts_are_ignored(self):
         message = EmailMessage()
@@ -118,6 +149,38 @@ class MailStoreTests(unittest.TestCase):
         self.assertEqual(self.store.jobs(), [])
         self.assertEqual(self.store.pending_email_count(), 1)
         self.assertEqual(self.store.report()['pending_email_reviews'], 1)
+
+    def legacy_notice(self):
+        self.store.import_email(mail(subject='Re: 9001-HOUSEMAN', body=employer_notice()))
+        event = self.first_event()
+        with self.store.connect() as db:
+            db.execute("UPDATE email_events SET kind='unknown',payload=? WHERE id=?", ('{"url":"","title":"","employer":"","suggested_status":""}',event['id']))
+        return event['id']
+
+    def test_pending_unknown_can_reanalyze_saved_text_without_new_job_or_duplicate(self):
+        event_id = self.legacy_notice()
+        self.assertTrue(self.store.reanalyze_email_event(event_id)['changed'])
+        event = self.first_event()
+        self.assertEqual(event['id'], event_id)
+        self.assertEqual(event['kind'], 'job_alert')
+        self.assertEqual(event['payload']['requisition_id'], '9001')
+        self.assertEqual(event['payload']['employer'], 'Example Resort & Casino')
+        self.assertEqual(self.store.jobs(), [])
+        self.assertEqual(self.store.pending_email_count(), 1)
+        self.assertFalse(self.store.reanalyze_email_event(event_id)['changed'])
+        with self.assertRaises(ValueError):
+            self.store.review_email_event(event_id, {'action':'create_job','job':{'employer':event['payload']['employer'],'title':event['payload']['title'],'url':''}})
+        self.assertEqual(self.store.pending_email_count(), 1)
+
+    def test_reanalysis_preserves_reviewed_events_and_unrelated_unknown_text(self):
+        event_id = self.legacy_notice()
+        self.store.review_email_event(event_id, {'action':'dismiss'})
+        with self.assertRaises(ValueError):
+            self.store.reanalyze_email_event(event_id)
+        self.store.import_email(mail(subject='A personal greeting', body='Hello, see you soon.', identifier='<other@example.invalid>'))
+        event = self.first_event()
+        self.assertFalse(self.store.reanalyze_email_event(event['id'])['changed'])
+        self.assertEqual(self.first_event()['kind'], 'unknown')
 
     def test_conflicting_message_id_is_retained_with_warning(self):
         self.store.import_email(mail(body='First message'))

@@ -522,6 +522,32 @@ class Store(GmailStore):
         self.audit(db, 'email_imported', 'email', message_id, 'Extracted private proposals; no application status changed.')
         return {'message_id': message_id, 'duplicate': False, 'proposals': len(message['proposals'])}
 
+    def reanalyze_email_event(self, event_id):
+        from .mail_intake import classify, text_fields
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            event = db.execute('SELECT * FROM email_events WHERE id=?', (event_id,)).fetchone()
+            if not event:
+                raise LookupError('Email proposal not found.')
+            if event['status'] != 'pending':
+                raise ValueError('Reviewed proposals are preserved; only pending unknown proposals can be re-analyzed.')
+            if event['kind'] != 'unknown':
+                return {'changed':False, 'message':'This proposal already has a suggested type; its saved details were preserved.'}
+            message = db.execute('SELECT subject,body FROM email_messages WHERE id=?', (event['message_id'],)).fetchone()
+            kind, _ = classify(message['subject'], message['body'])
+            fields = text_fields(message['subject'], message['body'], allow_announcement=kind == 'job_alert')
+            changed = kind == 'job_alert'
+            if changed:
+                payload = json.loads(event['payload'])
+                for key, limit in (('title',300),('employer',300),('requisition_id',300),('location',500),('salary',1000)):
+                    if not payload.get(key) and fields.get(key):
+                        payload[key] = fields[key][:limit]
+                payload.update(suggested_status='', reason='Job-alert wording recognized in saved email text. Details are unverified; check the original and supply its job URL if missing.')
+                db.execute('UPDATE email_events SET kind=?,payload=? WHERE id=?', ('job_alert',json.dumps(payload),event_id))
+            self.audit(db, 'email_proposal_reanalyzed', 'email_event', event_id,
+                       'Saved text only; unknown to job_alert; no job/status changed.' if changed else 'Saved text only; no supported change found.')
+            return {'changed':changed, 'message':'Job-alert proposal updated from saved text. Review its fields and original job link.' if changed else 'No additional supported job-alert details found in the saved preview.'}
+
     def review_email_event(self, event_id, raw):
         action = choice(raw.get('action'), ('dismiss', 'create_job', 'link', 'update_status'))
         note = text(raw.get('note', ''), 4000)

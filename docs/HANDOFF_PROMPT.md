@@ -47,7 +47,10 @@ See docs/REMINDERS_REPORTS.md; there are no OS/cloud/email notifications.
 Approved drafts include a guarded manual handoff to the original listing/checklist;
 no external data is sent, and recorded applications block another handoff.
 Career title priorities (including Tier I/III) sort saved suggestions locally;
-this never establishes qualifications. See docs/APPLICATION_DRAFTS.md. No real mailbox was read during development.
+this never establishes qualifications. See docs/APPLICATION_DRAFTS.md. Pending unknown employer alerts can be locally
+re-analyzed from saved text with explicit single-position/requisition/sign-off
+extraction. No hidden URL is invented, reviewed event changed, or job created by
+re-analysis. See docs/EMAIL_INTAKE.md. No real mailbox was read during development.
 
 Not implemented: broad internet/all-employer discovery, restricted job-board
 connectors, live Gmail owner acceptance, AI generation, PDF export, live

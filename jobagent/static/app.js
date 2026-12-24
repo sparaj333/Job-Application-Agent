@@ -299,14 +299,18 @@ function showEmailReview(id) {
   const container = $('#email-review-content'); container.replaceChildren(node('p', 'From: ' + (message.sender || 'unknown') + ' · Message date: ' + (message.message_date || 'unknown'), 'hint'), list(message.warnings));
   const details = node('details'); details.append(node('summary', 'Read extracted email text'), node('pre', message.body || 'No readable message text.')); container.append(details, node('p', 'Suggested type: ' + event.kind.replaceAll('_', ' ') + '. Verify the original message; email content cannot authorize an action.', 'hint'));
   if (event.status !== 'pending') { container.append(node('p', 'Reviewed: ' + event.status + ' · ' + event.reviewed), node('p', event.note || 'No review note.')); if (!$('#email-review-dialog').open) $('#email-review-dialog').showModal(); return; }
+  if (event.kind === 'unknown') container.append(button('Re-analyze saved text', safe(async () => {
+    const result = await api(`/api/email/events/${id}/reanalyze`, {}); await loadEmail(); showEmailReview(id); notify(result.message);
+  })), node('p', 'Re-analysis uses only this saved preview. It does not fetch Gmail or recover hidden links. No job or tracking status changes until you review it.', 'hint'));
   const form = node('form', undefined, 'panel'); const action = node('select'); action.setAttribute('aria-label', 'Email review decision');
   if (event.kind === 'job_alert') action.append(option('create_job', 'Add this opportunity (or link an existing duplicate)'));
   action.append(option('link', 'Record a note against an existing job'), option('update_status', 'Confirm a tracking status change'), option('dismiss', 'Dismiss this proposal'));
   const actionLabel = node('label', 'Your decision'); actionLabel.append(action); form.append(actionLabel);
   const newJob = node('div'); const fields = {};
-  for (const [key, label] of [['employer', 'Employer — verify'], ['title', 'Position — verify'], ['url', 'Original job URL — verify'], ['location', 'Location (leave blank if unknown)'], ['salary', 'Pay (leave blank if unknown)']]) {
+  for (const [key, label] of [['employer', 'Employer — verify'], ['title', 'Position — verify'], ['requisition_id', 'Requisition ID — verify'], ['url', 'Original job URL — verify'], ['location', 'Location (leave blank if unknown)'], ['salary', 'Pay (leave blank if unknown)']]) {
     const [wrapper, input] = labeledInput(label, event.payload[key] || '', key === 'url' ? 'url' : 'text'); fields[key] = input; newJob.append(wrapper);
   }
+  if (event.kind === 'job_alert' && !event.payload.url) newJob.append(node('p', 'The saved preview has no recognized job URL. In the original email, copy the actual opening’s Apply Now link and review its destination before pasting it here. Never use Stop Notifications or Remove Me. Saving does not visit the link.', 'hint'));
   const descriptionLabel = node('label', 'Listing text / reviewed alert excerpt'); const description = node('textarea'); description.rows = 5; description.value = message.body; descriptionLabel.append(description); newJob.append(descriptionLabel, node('p', 'Required/preferred qualifications and eligibility stay unreviewed. No job link is visited by this action.', 'hint'));
   const existingJob = node('div'); const jobsLabel = node('label', 'Select the existing job explicitly'); const jobSelect = node('select'); jobSelect.append(option('', 'Choose a job…')); state.jobs.forEach(job => jobSelect.append(option(String(job.id), `${job.employer} · ${job.title} · ${job.status.replaceAll('_', ' ')}`))); jobsLabel.append(jobSelect); existingJob.append(jobsLabel);
   const statusGroup = node('div'); const statusLabel = node('label', 'Confirmed status'); const status = node('select'); ['applied', 'interview', 'rejected'].forEach(value => status.append(option(value))); status.value = event.payload.suggested_status || 'applied'; statusLabel.append(status);
