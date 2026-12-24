@@ -1,122 +1,119 @@
 # Copyable development continuation prompt
 
-Copy the block below into a development session that has access to the project checkout. Replace the final line with the specific task you want. The prompt contains project context only; add no private applicant records or credentials.
+This file is project context, not applicant data. It can be used in a new development session or by another developer if the original chat/account is unavailable. Read [PROJECT_STATUS.md](../PROJECT_STATUS.md), [PLAN.md](../PLAN.md) and the relevant guides too; verify the actual checkout and test results rather than assuming every note is current.
 
 ```text
-Continue development of Job-Application-Agent, a lightweight personal job-search
-management application. The intended public source repository is:
+Continue Job-Application-Agent, a local personal job-search manager:
 https://github.com/sparaj333/Job-Application-Agent
 
-Start by inspecting the actual working directory, applicable AGENTS.md files,
-Git status, README.md, PROJECT_STATUS.md, PLAN.md, and docs/LOCAL_CHECK.md.
-Use the checked-out code and current test results as evidence. Documentation
-is a dated snapshot and can become stale. Preserve existing user changes.
+Inspect the actual directory, applicable AGENTS.md files, Git status, README,
+PROJECT_STATUS.md, PLAN.md and docs/LOCAL_CHECK.md. Preserve existing work.
+On the original HP development workspace, source may be at ~/Job-Application-Agent
+and a separate publication checkout at dist/github-upload-8g1ddu4q. Inspect both
+before Git actions; ordinary clones may not use that layout. Preserve user work.
+The code repository is public; private applicant data, emails, credentials,
+documents and diagnostic logs must never be committed or packaged.
 
-Current stage: Phase 1, public-feed discovery increments, local email-file
-intake, versioned application drafts, and local reminders/daily snapshots are implemented using Python standard library + SQLite
-and plain HTML/CSS/JavaScript. Basic Word exports and the Setup guide are available. Optional read-only Gmail is implemented, off by default, and documented in
-docs/GMAIL_SETUP.md; actual owner OAuth/keyring/live acceptance remains pending.
-Core features have no third-party Python dependencies; Gmail needs requirements-gmail.txt.
-Start Gmail-enabled dashboards with .venv/bin/python start.py. Readiness is checked
-before sync claims; a guarded audited retry handles only exact legacy missing-SDK
-failures with matching all-zero finished history, never provider cooldowns.
-The dashboard runs on IPv4 loopback at http://127.0.0.1:8765. Start it with
-python3 start.py. Run checks with python3 start.py --check or
-python3 -m unittest discover -s tests -v.
+Runtime: Python 3.10+ / SQLite / plain HTML-CSS-JavaScript, one local user,
+127.0.0.1:8765 only. Core features need no third-party Python dependencies.
+Optional read-only Gmail needs requirements-gmail.txt in a virtual environment
+and a supported native OS keyring. No OpenAI/ChatGPT runtime, model API key,
+Docker, cloud backend or ChatGPT subscription is required by this version.
+Keep it suitable for an older Ubuntu laptop with about 6 GB RAM.
 
-Implemented: verified applicant facts with evidence, manual job intake,
-explainable exact-evidence screening, four classifications, duplicate and
-expiry checks, preparation-review decisions, manual application tracking,
-on-demand reports, private audit/review history, and diagnostic logs.
-Optional automatic discovery reads Remotive and configured employer Greenhouse/Lever/Ashby
-public feeds, fills listing details, ranks suggestions locally, and supports
-scheduled checks while the app is running. It is disabled until user-enabled.
-See docs/DISCOVERY.md. Schema 6 adds optional Gmail state to private email proposals/settings/cache and immutable draft revisions and
-preserves profile/job/review/audit/discovery records from older schemas.
-Email inbox accepts selected .eml files or an opt-in local folder watcher.
-It extracts text and proposals; every job creation or tracking update requires
-human review. It never sends mail, reads attachments, or guesses submission dates.
-See docs/EMAIL_INTAKE.md. Local resume/letter templates use verified facts
-explicitly marked shareable and confirmed identity. Screening answers require
-human verification, evidence/attestation, and separate eligibility-text consent.
-Edits append revisions; sources/expiry changes stale approvals. Only the latest
-fresh approved package downloads as Word or Markdown. No external submission is enabled. Local reminder tasks can be completed or
-snoozed without changing jobs/draft approvals. An opt-in local-time schedule
-saves one private daily Markdown snapshot per date while the app is running.
-See docs/REMINDERS_REPORTS.md; there are no OS/cloud/email notifications.
-Approved drafts include a guarded manual handoff to the original listing/checklist;
-no external data is sent, and recorded applications block another handoff.
-Career title priorities (including Tier I/III) sort saved suggestions locally;
-this never establishes qualifications. See docs/APPLICATION_DRAFTS.md. Pending unknown employer alerts can be locally
-re-analyzed from saved text with explicit single-position/requisition/sign-off
-extraction. No hidden URL is invented, reviewed event changed, or job created by
-re-analysis. See docs/EMAIL_INTAKE.md. Supported single-job match summaries also
-extract exact visible title/company/city-state/pay; tracking URLs and recipient
-background claims are not converted to job links or verified applicant facts. No real mailbox was read during development.
+For the Gmail-enabled HP installation, start from its project directory:
+.venv/bin/python start.py
+Use .venv/bin/python start.py --check for a logged test run, or
+.venv/bin/python -m unittest discover -s tests -v directly.
+A core-only checkout can run with python3 start.py. Restart the old server
+with Ctrl+C first, then reload the browser. Scheduling pauses when the app or
+laptop stops/sleeps. Closing the chat does not stop the local app.
 
-Not implemented: broad internet/all-employer discovery, restricted job-board
-connectors, live Gmail owner acceptance, AI generation, PDF export, live
-submission, employer messaging, off-device scheduling, and database sync.
-Remotive, Greenhouse, global Lever, and Ashby have discovery adapters.
-Ashby only accepts explicitly listed jobs with hosted URLs on the configured board.
-Nearby source cards include LG, Redwood Credit Union, Atomic Machines and Form Energy;
-ANYbotics is an individual other-locations choice. Source/term buttons only edit
-the form until saved; existing custom interests/settings are preserved.
-Starter employer cards are opt-in; title expansions suggest roles, never
-establish qualifications or add applicant skills. Other source labels and
-preparation approval must not be presented as working integrations or submissions.
+Implemented:
+- Verified applicant facts with private evidence, explicit identity/shareability,
+  four screening classes, mandatory/preferred separation, explicit authorization
+  date or evidence-backed no-expiry record, manual listing eligibility review.
+- Direct opt-in Remotive, Greenhouse, global Lever and Ashby public feeds.
+  Nearby cards: LG Electronics, Redwood Credit Union, Atomic Machines, Form Energy.
+  ANYbotics is a separate other-locations choice. Source/technical-term buttons
+  edit the form until saved; existing interests and settings are preserved.
+  Fixed GET hosts, six-source/8 MB/1,000-row limits, persisted 6-hour minimum
+  source cooldown, no redirects or applicant data in outbound requests.
+  Ashby imports explicitly listed jobs only and checks hosted board/job URLs.
+- Local title/location/profile-fact suggestions; exact evidence screening is
+  separate. Career-title priority retains stretch jobs. Location preferences
+  can match place words in titles; remote/hybrid preference uses location text.
+- Selected .eml intake, optional private-folder watcher, optional Gmail OAuth.
+  Gmail uses selected search/date, bounded batches, provider-account IDs,
+  local proposal review, cooldown/backoff, safe disconnect and cancellation.
+  Dependency preflight precedes claims; only the exact legacy missing-SDK,
+  zero-count finished failure can retry after successful readiness.
+- Email proposal re-analysis uses saved text only on pending unknown events.
+  Supported one-role employer notices and match summaries yield unverified
+  title/employer/requisition/location/pay when explicit. Multiple/conflicting
+  blocks stay unresolved. Reviewed proposals and existing fields are preserved.
+  Tracking links are not decoded/fetched; no missing job URL is invented.
+  Recipient names/background claims never become verified applicant facts.
+- Local resume/letter templates and screening answers from verified/shareable
+  facts, immutable revisions, stale-source checks, revision-bound local approval,
+  Word/Markdown export, and a guarded manual original-listing/checklist handoff.
+  Recorded submissions block another handoff; viewing one never sends data.
+- Evidence-backed manual application tracking; duplicate/expiry guards, private
+  audit history, local follow-up tasks, daily reports and optional saved snapshots.
+- Setup guide, private startup/error transcripts, source-only packaging allowlist,
+  GitHub Actions on Python 3.10 core and 3.12 with optional Gmail SDKs, local HTTP
+  tests required in CI. Tests use synthetic records and mocked remote providers.
 
-The latest documented suite run had 170 tests: 158 passed, 11 socket-dependent HTTP tests skipped, and one
-optional-SDK test skipped because Gmail packages were not installed. The preceding
-144-test Word/Setup version passed all tests on the owner’s HP with no skips.
-The dashboard was shown loading in an owner-provided screenshot; full browser
-acceptance and native Windows remain unverified. Re-run appropriate checks
-for the actual environment and report exact results, including skips.
+SQLite schema is 6; migrations preserve prior records. Default private data:
+~/.local/share/job-agent (or XDG_DATA_HOME/--data-dir override).
+Launcher logs: ~/.local/state/job-agent/logs.
+Gmail tokens: native OS keyring; desktop client JSON stays privately outside Git.
+GitHub transfers source/docs, not the database, logs or credential store.
+A second laptop needs its own setup and Gmail authorization; database sync is
+not implemented. SQLite is permission-restricted but unencrypted.
 
-Keep the app suitable for an older Ubuntu laptop with about 6 GB RAM.
-Avoid Docker, heavy infrastructure, and unnecessary dependencies.
-Never submit real applications or contact employers during development.
-Preserve explicit approval requirements for future external actions.
+Owner has reported working browser/localhost checks, native Gmail connection,
+filtered email imports and substantially expanded direct-source intake. These
+reports do not establish every provider's ongoing availability or every UI path.
+Latest code hosted validation: run 51554215437 passed both CI jobs at
+94bdc44ba10094089118e905904cb109058f13f4. Inspect newer runs before work.
+Local focused checks: ten Ashby, 31 prior discovery and ten title-matching tests
+passed; protected discovery route passed in-memory with real-socket variant
+blocked in the sandbox. The owner previously reported 144/144 laptop tests.
+Word visual layout, end-to-end personal draft acceptance, token renewal,
+backup/restore, cross-device data transfer and broader load/browser checks remain.
 
-Never fabricate applicant qualifications or infer legal screening answers.
-Keep employment authorization separate from export-control status; require
-explicit evidence-backed review of ambiguous eligibility restrictions.
-Do not bypass platform protections or scrape restricted services.
+Known gaps: exact qualification matching, no tested private backup/restore
+utility, no database synchronization, no OS startup service, no daily best-jobs
+shortlist or rich pay/commute preferences, basic email/digest templates, limited
+provider catalog, no PDF export or AI generation, no automatic submission or
+employer messaging. Do not turn plans into implemented capabilities.
+Gmail External/Testing refresh-token expiry requires a renewal/reconnect plan;
+review current Google documentation rather than silently changing app audience.
 
-The repository is public. Do not read or publish real applicant information,
-private eligibility notes, passwords, tokens, emails, documents, databases,
-logs, or credential directories. Tests and examples must be synthetic.
-Default applicant storage is outside the checkout at
-~/.local/share/job-agent/ (or XDG_DATA_HOME/--data-dir overrides); diagnostic
-logs are at ~/.local/state/job-agent/logs/. GitHub syncs code, not that data.
-Do not change or reset those records while developing.
+Next priorities, before polishing individual website/email formats:
+1. Private backup/restore and an explicit second-laptop data-transfer workflow.
+   Use synthetic restore tests; never read/reset real applicant storage without
+   the owner's specific authorization. Never include credentials in public files.
+2. End-to-end acceptance: verified profile -> discovered job -> reviewed sources
+   -> approved draft -> Word inspection -> manual tracking with actual evidence.
+   No real application or employer contact during development.
+3. Clear provider/authorization health and actionable reconnect status.
+4. Daily shortlist plus transparent entry-level/location/pay preferences,
+   keeping eligibility confirmation separate from relevance and preserving stretches.
+Optional later work: OS startup, PDF/layout polish, reviewed sources/adapters,
+and additional digest formats. No need to finish every parser before useful triage.
 
-Review the known limitations in PROJECT_STATUS.md, especially exact matching,
-manual eligibility conclusions, explicit evidence-backed authorization date/no-expiry
-choices, incomplete duplicate resolution, and the local-only security model.
-GitHub Actions checks core Python 3.10 and optional Gmail SDK Python 3.12
-with synthetic fixtures. Run 51507636022 passed both jobs at code commit
-a07a739bc11e18f78a72863081034ba1c6014e30; inspect subsequent outcomes too.
-Make small, reviewable changes; test the changed behavior; update README,
-PROJECT_STATUS.md, and the source packaging allowlist when files change.
+Keep immigration/authorization information private; EAD is not proof of export-
+control U.S.-person status. Never invent qualifications or legal answers.
+Use permitted public sources/workflows; no CAPTCHA/access-control bypass.
+All external submissions/messages require separate explicit destination/content
+approval and a documented permitted method. They remain disabled in this version.
 
-Check this session's actual GitHub and terminal capabilities before claiming
-you can commit or push. Account connection, Git authentication, writable
-repository metadata, and network access are distinct. The original development
-folder and an upload checkout may both exist; identify the intended checkout.
-Never force-push, overwrite user work, or claim publication without evidence.
+Make each increment concrete: implement, run meaningful checks/fix failures,
+update docs/source allowlist, commit, then continue with independent authorized
+work. Report local versus remote publication accurately. Do not overwrite user work.
 
-Use synthetic/mocked public feeds in tests. Do not enable network reads or alter
-real applicant data during development. Keep original source attribution, fixed
-GET endpoints, minimum six-hour per-feed cooldowns, and no profile transmission.
-
-First explain the inspected state and the smallest useful next increment.
-Then complete the requested work within the authorized scope, documenting
-what changed, verification results, remaining limitations, and Git status.
-
-My next task is: [describe the specific improvement here]
+My next task: implement and test private backup/restore first, then validate one
+reviewed draft workflow and build the daily shortlist. Preserve all existing data.
 ```
-
-## Quick orientation for a human developer
-
-Read [the status document](../PROJECT_STATUS.md) for the complete current-state description, [the README](../README.md) for operation, and [the phase plan](../PLAN.md) for future scope. The first practical goal is to complete laptop HTTP/browser acceptance and address a small Phase 1 issue before adding a live connector.

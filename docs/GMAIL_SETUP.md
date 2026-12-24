@@ -88,3 +88,8 @@ cd ~/Job-Application-Agent
 Keep that terminal open and refresh the browser with Ctrl+Shift+R. Saved credentials and settings remain; no reconnect or reinstall is needed when the virtual environment already has the dependencies. Check Gmail manually after saving the correct label/date filters.
 
 Dependency imports are now checked before a sync slot is claimed, so a missing-library setup failure does not start a new cooldown or create a provider attempt. An older failed attempt with the exact missing-dependency error, a matching finished run, and all-zero counts can be retried after readiness succeeds. That narrowly scoped retry is audited and retains the original failed run. Successful/empty provider checks, provider access errors and rate limits keep their regular cooldown/backoff. No general reset button or database edit is needed.
+
+
+## Testing-mode authorization renewal
+
+Google documents that an External OAuth app in Testing receives refresh tokens that expire after seven days unless only basic identity scopes are requested. This connector uses Gmail read-only, so that exception does not apply. A later reconnect may be necessary even though the job database/source is intact. This is separate from any ChatGPT subscription. Review [Google's current token-expiration rules](https://developers.google.com/identity/protocols/oauth2#expiration) when diagnosing renewal; do not silently publish the Google app or change consent settings as a workaround. Clear, owner-controlled renewal/reconnect handling is planned hardening work.

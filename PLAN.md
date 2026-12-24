@@ -13,7 +13,7 @@ Inspected 2026-12-21: empty workspace, Python 3.12.3, SQLite available through P
 
 Acceptance: offline profile → job → screening → review → tracking/report workflow passes tests; no route can submit an application or contact an employer.
 
-## Phase 2A — public-feed discovery (implemented; live laptop verification pending)
+## Phase 2A — public-feed discovery (implemented; basic laptop intake reported working, source-specific checks remain)
 - Remotive public remote feed and configured official Greenhouse/global Lever/Ashby employer boards; GET-only, no arbitrary scraping or applicant data in outbound requests.
 - Opt-in starter employer cards, boundary-aware title vocabulary, one-time interest/location settings, dashboard search action, scheduled checks while the app is running, persisted source cooldowns, and readable run/failure history.
 - Automatic listing-field intake, local suggestion explanations and ranking, original-source links, duplicate preservation, and conservative review flags.
@@ -25,12 +25,12 @@ Acceptance: offline profile → job → screening → review → tracking/report
 - Private queue for job alerts, confirmations, interviews, rejections, and recruiter notes. Explicit review before job creation/linking or tracking changes. No automatic date guessing, eligibility clearance, preparation approval, or employer messages.
 - Raw-content deduplication, same-Message-ID conflict warnings, file-cache failure retention, additive schema-3 migration, local audit/report counts, synthetic tests.
 
-## Phase 2C — authorized Gmail connector (implemented; owner OAuth/keyring/live acceptance pending)
+## Phase 2C — authorized Gmail connector (implemented; basic owner connection/imports working, renewal and broader acceptance pending)
 - Explicit mailbox authorization and read-only scope; OAuth via established provider libraries and OS keyring, never passwords in files. Offer user-exported .eml intake first.
 - User-selected labels/search and date bounds; idempotency by provider message ID. Extract alerts, confirmations, recruiter mail, interviews, rejections into proposed events with source evidence.
 - Treat email text/attachments as untrusted data. Never execute instructions, open attachments automatically, send replies, or silently overwrite application state. Human confirmation for ambiguous links/status changes.
 - Optional Google OAuth/requests/keyring libraries; native credential backends only, no plaintext token fallback. Schema 6 preserves prior records and defaults new Gmail configuration off.
-- Provider mocks and synthetic fixtures cover bounded fixed-host reads, date/size checks, persistent cooldowns/backoff, account/provider IDs, safe partial retry, cancellation and disconnect. Actual local OAuth/keyring/mail acceptance remains pending.
+- Provider mocks and synthetic fixtures cover bounded fixed-host reads, date/size checks, persistent cooldowns/backoff, account/provider IDs, safe partial retry, cancellation and disconnect. Basic owner OAuth/keyring/mail imports have been reported working; renewal, revocation and broader format acceptance remain.
 
 ## Phase 3A — local application drafts (implemented; browser acceptance pending)
 - Deterministic Markdown resume/cover-letter templates using only verified, explicitly shareable facts and confirmed identity. Private profile/evidence notes stay out of generated downloads.
@@ -57,3 +57,13 @@ Acceptance: offline profile → job → screening → review → tracking/report
 
 ## Risk boundaries
 Local database is private, permission-restricted, and excluded from Git; it is not encrypted. Use an encrypted home directory/disk and protect backups. Never expose the local HTTP service to a network or run it on an untrusted multi-user machine. Rules provide review triage, not legal determinations. A passed deadline marks a listing expired; absence of a deadline does not prove availability. Sources must be checked manually in Phase 1.
+
+
+## Next reliability increments
+
+1. Private backup/restore with synthetic recovery tests and a separate second-laptop data-transfer workflow. Do not equate a GitHub code push with backup of private SQLite records or keyring credentials.
+2. Complete end-to-end verified-profile/discovered-job/approved-draft/Word/manual-tracking acceptance without a real submission during development.
+3. Source health and explicit Gmail reauthorization guidance; retain user consent and do not silently change Google app audience/publication settings.
+4. Daily shortlist and transparent pay/commute/remote/career preferences; then targeted email/provider/layout improvements.
+
+The present application has no ChatGPT/OpenAI runtime dependency. Development-assistance access and installed application access are separate.

@@ -1,6 +1,6 @@
 # Project status and developer handoff
 
-Last reviewed: **2026-12-23**. This is a description of the inspected code, not a guarantee about an arbitrary checkout. Update it when behavior, tests, dependencies, or deployment assumptions change.
+Last reviewed: **2026-12-24**. This is a description of the inspected code, not a guarantee about an arbitrary checkout. Update it when behavior, tests, dependencies, or deployment assumptions change.
 
 ## Purpose and current stage
 
@@ -21,7 +21,7 @@ The [read-only Gmail design](docs/GMAIL_INTEGRATION_PLAN.md) records the connect
 | Area | Implemented now | Remaining work |
 | --- | --- | --- |
 | Applicant profile | Editable facts, verification markers, evidence, locations, private authorization information | Document-backed fact extraction, richer preferences, evidence versioning |
-| Intake | Automatic public feeds, selected .eml import, opt-in private email-folder reader, manual URLs/details | Expanded employer coverage and owner acceptance of optional Gmail |
+| Intake | Automatic public feeds, selected .eml import, opt-in private email-folder reader, manual URLs/details | Expanded employer coverage, renewal/reconnect hardening and broader Gmail-format acceptance |
 | Sources | Remotive, configured Greenhouse/Lever/Ashby boards, and opt-in starter employer cards; manual labels for other sources | Indeed/LinkedIn/Handshake/Keysight/CalJOBS/Job Link integrations and authorized email |
 | Qualification matching | Exact normalized verified claims; separate mandatory/preferred lists; explanations | Reviewed semantic matching and richer education/experience comparisons |
 | Prioritization | Boundary-aware title phrases and related technical roles, location/profile-fact suggestion reasons, lower scores for senior titles, ordering by screening/target field and relevance | Semantic matching, structured pay, commute, and richer training ranking |
@@ -243,13 +243,13 @@ Most recent completed suite run in the development environment: **2026-12-23**, 
 | Dashboard JavaScript syntax | Passed in an earlier development check | No automated browser interaction coverage |
 | Dashboard rendering | Owner supplied a screenshot showing the dashboard loaded | Does not establish completion of all forms/workflows |
 | Source package | Exact allowlist, ZIP integrity, exclusion and byte comparisons checked | No general-purpose secret scanner or audit certification |
-| GitHub upload | Owner reported seeing the initial source files and folders | This running environment could not independently query the remote |
+| GitHub upload | Source-only publication verified through the connected service with exact tree comparisons | Terminal GitHub DNS is restricted; the connected GitHub service was used |
 
 A skipped test is not a passed test. Run all tests and complete the local acceptance checklist on the actual laptop before future live integrations. Raw validation transcripts and local troubleshooting history are intentionally omitted from public packages.
 
 ## Known limitations and outstanding work
 
-- Discovery is limited to Remotive and configured Greenhouse/global Lever/Ashby boards; five employer cards include a four-source nearby subset. Broad job-board search, PDF generation and submissions remain absent; optional read-only Gmail is implemented but actual OAuth/keyring/mail acceptance remains pending; local .eml intake is available. Do not present other manual source labels as integrations.
+- Discovery is limited to Remotive and configured Greenhouse/global Lever/Ashby boards; five employer cards include a four-source nearby subset. Broad job-board search, PDF generation and submissions remain absent; optional read-only Gmail is implemented but basic owner-reported OAuth/keyring/import operation is working; renewal and broader format acceptance remain; local .eml intake is available. Do not present other manual source labels as integrations.
 - Exact qualification matching misses paraphrases, degrees with alternate names, compound requirements, and implicit experience. User review is essential.
 - Authorization validity is an explicit private record: supply a date, or deliberately confirm a no-fixed-expiry record with evidence. Neither option is inferred from document names/notes or treated as export-control person status. Missing/unknown records still require confirmation.
 - Duplicate protection is conservative and incomplete: changing employer names, missing/inconsistent requisition IDs, or different representations of the same role can bypass identity matching. Separate reposts without IDs can also be flagged as duplicates. No fuzzy or cross-provider identity resolution exists.
@@ -260,7 +260,7 @@ A skipped test is not a passed test. Run all tests and complete the local accept
 - Request diagnostics omit normal request contents, but unexpected tracebacks can include local paths. Logs require review before sharing.
 - A power loss can interrupt the process and lose recent filesystem writes. Discovery claims survive restarts; an unfinished run is marked interrupted at its next due claim. There is no OS automatic restart, encrypted backup workflow, or tested power-loss recovery guarantee.
 - Native Windows is not validated and has different permission semantics; several tests assert POSIX permissions. Ubuntu is the tested development platform.
-- There is no bundled CI workflow, model/provider integration, or chosen open-source license. A future release needs a deliberate licensing decision by the owner.
+- GitHub Actions checks are implemented and hosted runs have passed. There is no model integration or chosen open-source license. A future release needs a deliberate licensing decision by the owner.
 
 ## Privacy and integration boundaries for contributors
 
@@ -272,12 +272,12 @@ Future connectors must use documented, permitted APIs/workflows. Do not bypass C
 
 ## Suggested next development sequence
 
-1. Complete real localhost HTTP, public-feed access, and browser acceptance on Ubuntu; keep results private and update this status summary.
-2. Complete laptop acceptance for explicit authorization-record choices and local package approvals. Do not guess legal answers or broaden eligibility conclusions.
-3. Verify the new GitHub Actions checks (core 3.10, optional Gmail SDK 3.12, real loopback tests) after publication. Synthetic fixtures require no secrets. Choose a license if external reuse is intended.
-4. Expand employer coverage and complete owner acceptance of Phase 2C read-only Gmail: optional libraries, native credential store, consent callback, bounded labeled test messages, retry/disconnect. The connector reuses the private proposal queue and account/provider-message idempotency. Local .eml export/import remains a supported offline path.
-5. Extend Phase 3 with richer verified-fact tailoring, PDF layout, and reviewed provider adapters while retaining immutable revisions and exact-content local approval.
-6. Extend the implemented manual handoff only through documented permitted platform adapters, with explicit per-action approval, duplicate-submission controls, and confirmation evidence. Add local scheduling without automatic employer messages.
+1. Implement and test private backup/restore and a deliberate second-laptop data-transfer workflow. Source synchronization already exists; it does not protect private records.
+2. Complete one end-to-end profile/job/draft approval/Word/manual-tracking acceptance test, with verified information and no real submission during development.
+3. Add clear source-health and Gmail authorization-renewal/reconnect guidance. Keep existing scopes and consent boundaries.
+4. Add a daily realistic shortlist, richer pay/commute/remote/career preferences and clearer relevance explanations, preserving eligibility confirmation and reasonable stretches.
+5. Improve additional sources/email formats and Word/PDF layout as targeted later increments; these do not block initial triage.
+6. Optional future platform adapters need documented permitted methods and separate per-action approval. Automatic submissions/employer messages remain disabled.
 
 See [PLAN.md](PLAN.md) for the full phase plan and [the continuation prompt](docs/HANDOFF_PROMPT.md) to transfer this context.
 
@@ -304,3 +304,10 @@ Single-job match-summary increment: supported visible title/company/city-state/S
 
 
 Direct-discovery expansion: Ashby's documented public posting feed is supported with fixed GET host, listed-only visibility, strict hosted-board job URLs, provider description/location/compensation and unknown eligibility. Six-feed/request/row/cooldown bounds remain unchanged; source/term additions are opt-in and form-only until saved. Ten new synthetic adapter/integration checks, all 31 prior discovery checks, and all ten title-matching checks passed. Employer-source pages were browsed, but direct endpoint smoke testing was blocked by development networking; live laptop/provider acceptance remains required. No actual applicant records were read or changed. Source packaging now includes the Ashby adapter and synthetic tests.
+
+
+## Session close and runtime independence
+
+The current app operates without ChatGPT or an OpenAI API. Its matching and drafting are local rules/templates; direct job feeds and optional Gmail use their own provider connections. Losing access to a development chat does not delete the installed source, local SQLite records, or OS-keyring credentials. Institution-managed ChatGPT account/history/tool access is a separate matter; keep project documentation independently accessible through the source repository.
+
+Basic live browser/feed intake and Gmail authorization/imports have been owner-reported working. Detailed private installation notes are intentionally excluded from public source. Before relying on unattended daily use, prioritize tested backups, end-to-end document acceptance and authorization health/renewal. The project is usable for initial triage while those reliability tasks are completed; universal job-board parsing is not a prerequisite.
