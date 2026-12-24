@@ -298,3 +298,6 @@ Gmail readiness fix: sync checks now verify optional imports before claiming a p
 
 
 Employer-alert parsing increment: explicit single-position announcements now produce unverified title/requisition/employer proposals even without a recognized job link. Pending unknown proposals have an audited saved-text re-analysis action, with reviewed items and existing proposed fields preserved. No network request, job creation, tracking change, schema migration, or hidden-link reconstruction occurs during re-analysis. Missing URLs still require the owner to supply the original opening link. Synthetic fixtures use fictional employers and no owner email/profile text. See [EMAIL_INTAKE.md](docs/EMAIL_INTAKE.md).
+
+
+Single-job match-summary increment: supported visible title/company/city-state/Salary layouts now populate unverified alert fields and can be recognized during saved-text re-analysis. Tracked Indeed View job/feedback/profile/footer URLs are not decoded or followed, no original URL is invented, and recipient/background statements never populate applicant facts. Multiple blocks/conflicting fields remain conservative. This increment does not change schema or automatically create opportunities. Regression fixtures use fictional employers, applicant placeholders, and fake tracking URLs; owner-provided personalized links are excluded from source/tests.

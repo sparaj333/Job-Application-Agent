@@ -101,15 +101,38 @@ def classify(subject, body):
         ('rejection', r'not (?:moving|move) forward|not selected|unsuccessful|unfortunately|position (?:has been |is )?filled'),
         ('interview', r'interview invitation|invite.{0,60}interview|schedule.{0,60}interview|interview availability'),
         ('confirmation', r'application (?:received|confirmation)|thank(?:s| you) for applying|received your application'),
-        ('job_alert', r'job alerts?|new jobs|recommended jobs|jobs for you|job recommendations|new employment opportunities|new position is available for your consideration'),
+        ('job_alert', r'job alerts?|new jobs|recommended jobs|jobs for you|job recommendations|new employment opportunities|new position is available for your consideration|job match email|you can apply now or view the job description'),
         ('recruiter', r'recruiter|talent acquisition|reaching out|opportunity.{0,40}discuss'),
     )
     def matches(value):
+        value = ' '.join(value.split())  # Mail clients may hard-wrap phrases.
         return [kind for kind, pattern in rules if re.search(pattern, value, re.I | re.S)]
     candidates = matches(subject) or matches(body[:5000])
     kind = candidates[0] if candidates else 'unknown'
     return kind, candidates
 
+
+
+
+def job_match_summary(body):
+    """One visible city/state job summary; never decodes/follows tracking links."""
+    if not re.search(r'job match email|you can apply now or view the job description', ' '.join(body.split()), re.I):
+        return {}
+    lines = [line.strip() for line in body.splitlines() if line.strip()]
+    salaries = [index for index,line in enumerate(lines) if re.match(r'^Salary\s*:',line,re.I)]
+    if len(salaries) != 1 or salaries[0] < 3:
+        return {}  # Multiple jobs/ambiguous blocks need a separate digest parser.
+    index = salaries[0]
+    title, employer, location = lines[index-3:index]
+    if not re.fullmatch(r'[^:<>]{1,250},[ \t]*[A-Za-z]{2}(?:[ \t]+[^<>]{1,200})?', location):
+        return {}
+    for value in (title,employer):
+        if (not value or len(value)>300 or len(value.split())>20 or '://' in value
+                or value.endswith((':','.','?','!')) or re.match(r'^(?:hi|dear|hello)\b',value,re.I)
+                or norm(value) in ('apply now','view job','view job description','benefits','edit profile')):
+            return {}
+    salary = lines[index].split(':',1)[1].strip()
+    return {'title':title, 'employer':employer, 'location':location, 'salary':salary}
 
 
 def text_fields(subject, body, allow_announcement=False):
@@ -126,6 +149,13 @@ def text_fields(subject, body, allow_announcement=False):
     # A narrow employer-alert template. Do not infer a role from a sender,
     # footer, generic Apply button, or an arbitrary email subject.
     announced = re.findall(r'following new position is available for your consideration:[ \t]*\r?\n[ \t]*([^\r\n]{1,340})', body, re.I)
+    if not announced:
+        summary = job_match_summary(body)
+        if any(fields.get(key) and norm(fields[key]) != norm(value) for key,value in summary.items()):
+            return fields
+        for key,value in summary.items():
+            fields.setdefault(key,value)
+        return fields
     if len(announced) != 1:
         return fields
     role = announced[0].strip().rstrip('.')
@@ -229,7 +259,8 @@ def parse_email(raw, filename=''):
         proposals.append({'kind': kind, 'payload': {'url': next(iter(unique), ''),
             'title': fields.get('title', '')[:300], 'employer': fields.get('employer', '')[:300],
             'requisition_id': fields.get('requisition_id', ''),
-            'location': '', 'salary': '',
+            'location': fields.get('location', '')[:500] if kind == 'job_alert' else '',
+            'salary': fields.get('salary', '')[:1000] if kind == 'job_alert' else '',
             'suggested_status': {'confirmation': 'applied', 'interview': 'interview', 'rejection': 'rejected'}.get(kind, ''),
             'reason': 'Suggested message type from text patterns only; choose the correct job and confirm any change.'}})
     return {'digest': hashlib.sha256(raw).hexdigest(), 'message_identifier': header('Message-ID', 500),

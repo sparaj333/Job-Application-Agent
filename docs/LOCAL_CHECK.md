@@ -71,3 +71,8 @@ With synthetic configuration, run the dashboard under a Python environment witho
 ## Employer alert and saved-proposal re-analysis
 
 Use a synthetic one-role employer announcement with a numeric requisition in both body and subject. Confirm it is classified as job_alert, exact title/requisition/employer sign-off appear for review, and no application status is inferred. For a legacy pending unknown proposal, Re-analyze saved text should update that same proposal without creating a job or fetching email. No URL should be invented from Apply Now text. A blank original URL must block job creation; a reviewed/dismissed event must reject re-analysis. Conflicting subject/body IDs and multiple announcements must not silently choose a role or employer. Re-run has no duplicate proposal effect. The supported template does not guarantee extraction from arbitrary digests.
+
+
+## Single-job match summary acceptance
+
+Use a synthetic match email with one title/company/city-state block followed by Salary, plus fake tracked View job/feedback/profile/unsubscribe links. Confirm the four visible fields are proposed, tracking URLs are not assigned as a job link, and greeting/background statements do not alter the applicant profile. Re-analyze a saved pending unknown equivalent and verify it gains the same fields without creating a job. Multiple salary blocks and contradictory explicitly labeled positions must not be merged. Copy any real opening URL only through the owner's browser workflow; the parser must make no network request.

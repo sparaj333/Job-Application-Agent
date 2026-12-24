@@ -32,6 +32,16 @@ def employer_notice():
             "Example Resort & Casino's Recruitment\nStop Notifications\nRemove Me\n")
 
 
+def match_notice():
+    return ('Hi APPLICANT,\nYour technical background could be a good match. '
+            "If interested, you can apply now or view the job description for more details.\n\n"
+            'Engineering Service Representative 1\nExample Lab\nSampletown, CA\n'
+            'Salary: $70,000 - $118,000 a year\nJob type: Full-time\nSchedule: Flextime\n'
+            'Work setting: Industrial laboratory\nView job: https://cts.indeed.com/v3/SYNTHETIC_NOT_A_REAL_LINK\n'
+            'No: https://cts.indeed.com/v3/SYNTHETIC_NO\nEdit profile: https://cts.indeed.com/v3/SYNTHETIC_PROFILE\n'
+            'This job match email is sponsored by the employer.\n')
+
+
 class MailParserTests(unittest.TestCase):
     def test_plain_alert_extracts_explicit_details_and_direct_job_link(self):
         parsed = parse_email(mail(), 'alert.eml')
@@ -59,6 +69,33 @@ class MailParserTests(unittest.TestCase):
         self.assertEqual(event['payload']['url'], '')
         self.assertEqual(event['payload']['suggested_status'], '')
         self.assertTrue(any('No direct job links' in warning for warning in parsed['warnings']))
+
+    def test_visible_job_match_block_extracts_details_without_tracking_url(self):
+        parsed = parse_email(mail(subject='A new match for you', body=match_notice()))
+        payload = parsed['proposals'][0]['payload']
+        self.assertEqual(parsed['proposals'][0]['kind'], 'job_alert')
+        self.assertEqual(payload['title'], 'Engineering Service Representative 1')
+        self.assertEqual(payload['employer'], 'Example Lab')
+        self.assertEqual(payload['location'], 'Sampletown, CA')
+        self.assertEqual(payload['salary'], '$70,000 - $118,000 a year')
+        self.assertEqual(payload['url'], '')
+        self.assertNotIn('technical background', str(payload))
+        self.assertNotIn('SYNTHETIC_PROFILE', str(payload))
+
+    def test_job_match_intro_can_wrap_without_needing_the_footer(self):
+        body = match_notice().replace('you can apply now or view the job description', 'you can apply now\nor view the job description')
+        body = body.replace('This job match email is sponsored by the employer.', '')
+        event = parse_email(mail(subject='A new match for you', body=body))['proposals'][0]
+        self.assertEqual(event['kind'], 'job_alert')
+        self.assertEqual(event['payload']['title'], 'Engineering Service Representative 1')
+
+    def test_multiple_job_match_blocks_and_conflicting_explicit_fields_are_not_merged(self):
+        parsed = parse_email(mail(subject='Job match email', body=match_notice()+match_notice().replace('Example Lab','Other Lab')))
+        self.assertEqual(parsed['proposals'][0]['payload']['title'], '')
+        self.assertEqual(parsed['proposals'][0]['payload']['employer'], '')
+        parsed = parse_email(mail(subject='Job match email', body='Position: A conflicting title\n'+match_notice()))
+        self.assertEqual(parsed['proposals'][0]['payload']['title'], 'A conflicting title')
+        self.assertEqual(parsed['proposals'][0]['payload']['employer'], '')
 
     def test_conflicting_or_multiple_announcements_do_not_choose_a_role(self):
         for subject, body in [('Re: 9002-HOUSEMAN', employer_notice()),
@@ -171,6 +208,21 @@ class MailStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.review_email_event(event_id, {'action':'create_job','job':{'employer':event['payload']['employer'],'title':event['payload']['title'],'url':''}})
         self.assertEqual(self.store.pending_email_count(), 1)
+
+    def test_saved_unknown_match_reanalysis_fills_fields_without_reading_profile(self):
+        self.store.import_email(mail(subject='A new match for you', body=match_notice()))
+        event_id = self.first_event()['id']
+        with self.store.connect() as db:
+            db.execute("UPDATE email_events SET kind='unknown',payload=? WHERE id=?", ('{"url":"","title":"","employer":"","location":"","salary":""}',event_id))
+        before = self.store.profile()
+        self.assertTrue(self.store.reanalyze_email_event(event_id)['changed'])
+        payload = self.first_event()['payload']
+        self.assertEqual(payload['employer'], 'Example Lab')
+        self.assertEqual(payload['location'], 'Sampletown, CA')
+        self.assertEqual(payload['salary'], '$70,000 - $118,000 a year')
+        self.assertEqual(payload['url'], '')
+        self.assertEqual(self.store.profile(), before)
+        self.assertEqual(self.store.jobs(), [])
 
     def test_reanalysis_preserves_reviewed_events_and_unrelated_unknown_text(self):
         event_id = self.legacy_notice()
