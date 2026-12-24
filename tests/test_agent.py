@@ -372,6 +372,12 @@ class HTTPTests(unittest.TestCase):
             self.assertIsNone(archive.testzip())
             self.assertNotIn(b'PRIVATE', archive.read('word/document.xml'))
         self.assertEqual(self.request('GET', download + '&format=html')[0], 400)
+        code, _, body = self.request('GET', f"/api/packages/{package['id']}/handoff")
+        self.assertEqual(code, 200)
+        handoff = json.loads(body)
+        self.assertEqual(handoff['mode'], 'manual')
+        self.assertNotIn('PRIVATE', body.decode())
+        self.assertFalse(self.store.job(handoff['job_id'])['submitted_at'])
         self.assertEqual(self.request('GET', '/api/packages')[0], 200)
 
     def test_local_reminder_and_report_routes_never_send_messages(self):

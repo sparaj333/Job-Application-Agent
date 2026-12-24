@@ -44,3 +44,23 @@ def title_matches(title, terms):
         if match:
             results.append({'interest': term, 'matched': match, 'expanded': True})
     return results
+
+
+def career_priority(title):
+    """Title heuristic for sorting only; never a qualification or eligibility rule."""
+    title = normalized_title(title)
+    experienced = (r'\b(?:senior|sr|staff|principal|director|manager|lead(?!\s+free\b))\b|'
+                   r'\b(?:tier|level)\s*(?:[3-9]|iii|iv|v)\b|'
+                   r'\b(?:engineer|developer|technician|analyst)\s+(?:[3-9]|iii|iv|v)\b')
+    entry = (r'\b(?:junior|jr|entry level|entrylevel|early career|trainee|apprentice|apprenticeship|'
+             r'new grad|new graduate|graduate engineer|graduate developer)\b|'
+             r'\b(?:tier|level)\s*(?:1|i)\b|'
+             r'\b(?:engineer|developer|technician|analyst)\s+(?:1|i)\b')
+    if re.search(experienced, title):
+        return {'rank':2, 'label':'Experience suggested by title',
+                'reason':'Title suggests a more experienced role; retained for stretch review. Read the actual requirements.'}
+    if re.search(entry, title):
+        return {'rank':0, 'label':'Entry-level or training title',
+                'reason':'Title suggests an entry-level or training opportunity; verify pay, requirements, and eligibility.'}
+    return {'rank':1, 'label':'Career level needs review',
+            'reason':'The title does not establish an experience level. Read the actual requirements.'}

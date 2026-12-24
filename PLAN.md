@@ -48,8 +48,9 @@ Acceptance: offline profile → job → screening → review → tracking/report
 - Opt-in local-time daily snapshot schedule while the app is running, restart-safe one-per-date storage, current live report alongside historical snapshots, private Markdown downloads.
 - Schema-5 additive migration preserving previous records and draft approvals; synthetic task/schedule/privacy/history/route/migration checks.
 
-## Phase 4B — permitted external application assistance (future increment)
-- Per-source policy and API review at implementation time. Prefer official application links and user-completed forms; integration only when documented as permitted.
+## Phase 4B — guided manual application handoff (implemented; automation adapters remain future work)
+- Current approved packages have a local guide linking the original listing, a review checklist, and a return to evidence-backed tracking. Viewing it never transmits applicant data or records a submission. Expired/stale/unapproved or already submitted jobs are blocked.
+- Future adapters require per-source policy and API review at implementation time. Prefer official application links and user-completed forms; integration only when documented as permitted.
 - Submission remains disabled until integration tests pass and user enables that specific connector. Enforce one-use approval bound to destination and exact payload; duplicate submission lock and idempotency.
 - OAuth/OS keyring, no CAPTCHA or access-control bypass. Employer communications require separate reviewed approval. EAD does not establish export eligibility.
 - Confirmation evidence, scheduled local follow-up reminders and daily reports. No automatic employer follow-up messages.

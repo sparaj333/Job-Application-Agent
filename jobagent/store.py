@@ -289,6 +289,8 @@ class Store(GmailStore):
         job = json.loads(row['body'])
         job.update({key: row[key] for key in ('id', 'status', 'submitted_at', 'created', 'updated')})
         job['screening'] = screen(profile, job)
+        from .matching import career_priority
+        job['career_priority'] = career_priority(job['title'])
         return job
 
     def jobs(self):
@@ -698,18 +700,41 @@ class Store(GmailStore):
             self.audit(db, 'package_approved_for_local_export', 'package', package_id, f"Revision {row['revision']}; no submission authorized.")
         return self.package(package_id)
 
+    def _approved_package(self, db, package_id):
+        row = db.execute('SELECT * FROM application_packages WHERE id=?', (package_id,)).fetchone()
+        if not row:
+            raise LookupError('Application package not found.')
+        package = self._package_view(db, row)
+        if package['effective_status'] != 'approved' or package['problems'] or package['revision'] != package['latest_revision']:
+            raise ValueError('Only the current approved package with resolved checks can be downloaded or used for a handoff.')
+        return row, package
+
+    def application_handoff(self, package_id):
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row, package = self._approved_package(db, package_id)
+            _, job = self._package_sources(db, row['job_id'])
+            if job['submitted_at']:
+                raise ValueError('An application is already recorded for this opportunity. Review tracking before applying again.')
+            listing = json.loads(job['body'])
+            self.audit(db, 'manual_application_handoff_viewed', 'package', package_id, 'Original listing and local checklist only; nothing sent.')
+            return {'mode':'manual', 'job_id':row['job_id'], 'package_id':package_id,
+                    'revision':row['revision'], 'employer':listing['employer'], 'title':listing['title'],
+                    'url':listing['url'], 'source':listing['source'],
+                    'steps':[
+                        'Open the original listing and confirm it is current. Check the employer, role, pay, location, requirements, and destination before sharing information.',
+                        'Download and inspect the approved resume, letter, and answers for this revision. Changes to source facts or the listing require a new review.',
+                        'Complete the application yourself using the platform’s permitted browser workflow. Verify every answer; leave new legal or eligibility questions unresolved until confirmed.',
+                        'Review the exact documents and any sensitive disclosure on the destination site before you choose to submit there. This app does not submit or approve external disclosure.',
+                        'Only after actual submission, return to opportunity tracking and record the real original submission date and private confirmation evidence. Add a local follow-up task if useful.']}
+
     def export_package(self, package_id, kind, format="markdown"):
         from .materials import exported
         from .documents import word_document
         choice(format, ("markdown", "docx"))
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            row = db.execute('SELECT * FROM application_packages WHERE id=?', (package_id,)).fetchone()
-            if not row:
-                raise LookupError('Application package not found.')
-            package = self._package_view(db, row)
-            if package['effective_status'] != 'approved' or package['problems'] or package['revision'] != package['latest_revision']:
-                raise ValueError('Only the current approved package with resolved checks can be downloaded.')
+            row, package = self._approved_package(db, package_id)
             content = exported(package['body'], kind)
             if format == 'docx':
                 content = word_document(content)

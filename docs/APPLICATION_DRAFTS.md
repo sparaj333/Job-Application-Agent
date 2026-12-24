@@ -61,3 +61,8 @@ The Daily report's **Prepared applications** section now counts current approved
 Packages, private evidence, and approval notes stay in the existing permission-restricted, unencrypted SQLite database outside the source tree. No application documents are automatically written inside Git or public packages. The HTTP download routes require the existing local session and recheck approval/freshness. No passwords, OAuth setup, external APIs, or added Python dependencies are used.
 
 This is a first drafting increment: conservative templates, human-entered screening questions, human review of edits, basic Word/Markdown exports, and no automatic submission. Real browser acceptance remains a laptop check; synthetic tests cover provenance, privacy exclusions, stale/old revisions, legal-answer noninference, explicit consent, stretch acknowledgement, duplicate application guards, protected downloads, and migration from schema 3.
+
+
+## Guided application handoff
+
+After approving the current revision, choose **Guide me through applying on the original site**. The server rechecks the same freshness/eligibility/approval gate as downloads and blocks the handoff if a submission is already recorded. The guide shows the saved original listing and a checklist, with no private proof/profile fields. It opens no destination automatically and sends no application data. Use the platform's permitted browser workflow yourself, verify all documents and answers at the destination, then return to opportunity tracking to record the actual submission date and evidence. New legal/eligibility questions are never guessed. Unsaved edits hide the guide and downloads. This is basic manual assistance, not a platform automation adapter or external-disclosure approval.

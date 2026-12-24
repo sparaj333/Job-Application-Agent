@@ -41,7 +41,10 @@ fresh approved package downloads as Word or Markdown. No external submission is 
 snoozed without changing jobs/draft approvals. An opt-in local-time schedule
 saves one private daily Markdown snapshot per date while the app is running.
 See docs/REMINDERS_REPORTS.md; there are no OS/cloud/email notifications.
-See docs/APPLICATION_DRAFTS.md. No real mailbox was read during development.
+Approved drafts include a guarded manual handoff to the original listing/checklist;
+no external data is sent, and recorded applications block another handoff.
+Career title priorities (including Tier I/III) sort saved suggestions locally;
+this never establishes qualifications. See docs/APPLICATION_DRAFTS.md. No real mailbox was read during development.
 
 Not implemented: broad internet/all-employer discovery, restricted job-board
 connectors, live Gmail owner acceptance, AI generation, PDF export, live
@@ -51,8 +54,9 @@ Starter employer cards are opt-in; title expansions suggest roles, never
 establish qualifications or add applicant skills. Other source labels and
 preparation approval must not be presented as working integrations or submissions.
 
-The latest documented suite run had 165 tests: 154 passed and 11 real localhost
-HTTP tests were skipped because the development environment blocked sockets.
+The latest documented suite run had 170 tests: 158 passed, 11 socket-dependent HTTP tests skipped, and one
+optional-SDK test skipped because Gmail packages were not installed. The preceding
+144-test Word/Setup version passed all tests on the owner’s HP with no skips.
 The dashboard was shown loading in an owner-provided screenshot; full browser
 acceptance and native Windows remain unverified. Re-run appropriate checks
 for the actual environment and report exact results, including skips.

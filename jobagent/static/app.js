@@ -23,13 +23,14 @@ function renderJobs() {
   const search = $('#search').value.toLowerCase();
   const jobs = state.jobs.filter(j => [j.title, j.employer, j.location, j.source].join(' ').toLowerCase().includes(search) && (!$('#match-filter').value || j.screening.classification === $('#match-filter').value) && (!$('#status-filter').value || j.status === $('#status-filter').value) && (!$('#hide-expired').checked || !j.screening.expired));
   const rank = j => (j.screening.expired ? 20 : 0) + ({'strong match': 0, 'reasonable stretch': 2, 'eligibility confirmation required': 4, 'incompatible': 8}[j.screening.classification]) + (j.screening.priority === 'target field' ? 0 : 1);
-  jobs.sort((a, b) => rank(a) - rank(b) || (b.discovery?.relevance.score || 0) - (a.discovery?.relevance.score || 0));
+  jobs.sort((a, b) => rank(a) - rank(b) || (a.career_priority?.rank ?? 1) - (b.career_priority?.rank ?? 1) || (b.discovery?.relevance.score || 0) - (a.discovery?.relevance.score || 0));
   const cards = jobs.map(j => {
     const card = node('article', undefined, 'card');
     card.append(node('span', j.source + ' · ' + j.screening.priority, 'eyebrow'), node('h3', j.title), node('p', j.employer + (j.location ? ' · ' + j.location : '')));
     const badges = node('div', undefined, 'badges'); badges.append(node('span', j.screening.classification, 'badge ' + (j.screening.classification === 'strong match' ? 'green' : '')));
+    if (j.career_priority) badges.append(node('span', j.career_priority.label, 'badge'));
     if (j.screening.expired) badges.append(node('span', 'Expired / closed', 'badge danger'));
-    if (j.discovery) card.append(node('p', 'Found automatically · suggestion score ' + j.discovery.relevance.score, 'hint'));
+    if (j.discovery) card.append(node('p', 'Found automatically · intake suggestion score ' + j.discovery.relevance.score, 'hint'));
     if (j.discovery?.source_key === 'remotive:') {
       const source = node('a', 'Source: Remotive ↗', 'source-link'); source.href = j.url; source.target = '_blank'; source.rel = 'noopener noreferrer'; card.append(source);
     }
@@ -353,7 +354,8 @@ async function showPackage(id) {
   let dirty = false; const unsaved = node('p', '', 'error'); const editError = node('p', '', 'error'); editError.setAttribute('role', 'alert');
   const approval = node('form', undefined, 'panel'); const approveButton = node('button', 'Approve this revision for local downloads', 'primary'); approveButton.type = 'submit';
   const downloads = node('div', undefined, 'actions');
-  function changed() { dirty = true; approveButton.disabled = true; downloads.hidden = true; unsaved.textContent = 'Unsaved edits. Save a new revision before approval or download.'; }
+  const handoff = node('div', undefined, 'panel'); handoff.hidden = true;
+  function changed() { dirty = true; approveButton.disabled = true; downloads.hidden = true; handoff.hidden = true; unsaved.textContent = 'Unsaved edits. Save a new revision before approval or download.'; }
   function addAnswer(value = {}) {
     const row = node('fieldset'); row.append(node('legend', 'Screening answer'));
     const [questionLabel, question] = labeledInput('Exact application question', value.question || ''); question.maxLength = 1000;
@@ -381,8 +383,15 @@ async function showPackage(id) {
   approval.append(node('h3', 'Review this saved revision'), node('p', 'Approval permits local downloads only. It does not authorize an application submission or employer message.', 'hint'), contentLabel, stretchLabel, noteLabel, approvalError, approveButton);
   approval.addEventListener('submit', async event => { event.preventDefault(); if (dirty) { approvalError.textContent = 'Save the edits and review the new revision first.'; return; } approveButton.disabled = true; try { await api(`/api/packages/${id}/approve`, {revision: pkg.revision, content_confirmed: content.checked, stretch_confirmed: stretch.checked, note: note.value}); await loadPackages(); await showPackage(id); } catch (error) { approvalError.textContent = error.message; } finally { if (!dirty) approveButton.disabled = false; } });
   if (pkg.effective_status === 'approved') { for (const [kind, label] of [['resume', 'Download resume'], ['cover_letter', 'Download cover letter'], ['answers', 'Download screening answers']]) { for (const [format, suffix] of [['docx', 'Word'], ['markdown', 'Markdown']]) { const link = node('a', label + ' (' + suffix + ')'); link.href = `/api/packages/${id}/download?kind=${kind}&format=${format}`; downloads.append(link); } } }
+  if (pkg.effective_status === 'approved') downloads.append(button('Guide me through applying on the original site', safe(async () => {
+    const data = await api(`/api/packages/${id}/handoff`); handoff.hidden = false;
+    const link = node('a', 'Open original listing ↗'); link.href = data.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    const steps = node('ol'); data.steps.forEach(text => steps.append(node('li', text)));
+    handoff.replaceChildren(node('h3', 'Apply through the original site'), node('p', `${data.employer} · ${data.title} · reviewed revision ${data.revision}`), node('p', 'Nothing is sent by this guide. You control any submission on the destination website.', 'hint'), link, steps,
+      button('Return to this opportunity to record an actual submission', safe(async () => { await refresh(); $('#package-dialog').close(); showDetail(data.job_id); })));
+  })));
   const history = node('details'); history.append(node('summary', 'Revision history')); pkg.history.forEach(rev => history.append(button(`Revision ${rev.revision} · ${rev.status}`, safe(() => showPackage(rev.id)))));
-  container.append(editing, approval, downloads, history); if (!$('#package-dialog').open) $('#package-dialog').showModal();
+  container.append(editing, approval, downloads, handoff, history); if (!$('#package-dialog').open) $('#package-dialog').showModal();
 }
 
 

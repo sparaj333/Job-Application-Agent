@@ -133,6 +133,8 @@ class Handler(BaseHTTPRequestHandler):
                 if len(parts) == 3:
                     self.server.store.record_access('/api/packages/detail')
                     self.reply(200, self.server.store.package(int(parts[2])))
+                elif len(parts) == 4 and parts[3] == 'handoff':
+                    self.reply(200, self.server.store.application_handoff(int(parts[2])))
                 elif len(parts) == 4 and parts[3] == 'download':
                     kind = parse_qs(parsed.query).get('kind', [''])[0]
                     format = parse_qs(parsed.query).get('format', ['markdown'])[0]

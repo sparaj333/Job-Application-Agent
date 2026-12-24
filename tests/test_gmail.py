@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 
 from jobagent.gmail import (API, Cancelled, Client, DEFAULT_SETTINGS, GmailError,
     GmailService, MAX_RESPONSE, SCOPE, Vault, checked_client_config, connect,
-    load_client_config, validate_settings)
+    load_client_config, validate_settings, dependencies_available)
 from jobagent.store import Store
 
 RAW=b'From: recruiter@example.invalid\nSubject: Job alert\nMessage-ID: <synthetic@example.invalid>\n\nEmployer: Synthetic\nPosition: IT support\nhttps://example.invalid/jobs/123\n'
@@ -202,6 +202,31 @@ class GmailTests(unittest.TestCase):
 
 
 class GmailBoundaries(unittest.TestCase):
+    @unittest.skipUnless(dependencies_available(), 'Optional Gmail SDKs are not installed; run the optional dependency CI/laptop check.')
+    def test_installed_sdk_configuration_and_vault_round_trip_without_network(self):
+        import inspect
+        from google_auth_oauthlib.flow import InstalledAppFlow
+        from google.oauth2.credentials import Credentials
+        flow = InstalledAppFlow.from_client_config(config(), scopes=[SCOPE], autogenerate_code_verifier=True)
+        self.assertEqual(flow.client_type, 'installed')
+        parameters = inspect.signature(flow.run_local_server).parameters
+        for name in ('bind_addr', 'timeout_seconds', 'authorization_prompt_message'):
+            self.assertIn(name, parameters)
+        credentials = Credentials(token='SYNTHETIC_TOKEN', refresh_token='SYNTHETIC_REFRESH',
+            token_uri='https://oauth2.googleapis.com/token', client_id='synthetic',
+            client_secret='SYNTHETIC_CLIENT', scopes=[SCOPE])
+        secrets = {}
+        vault = Vault.__new__(Vault)
+        vault.backend = SimpleNamespace(set_password=lambda service,key,value:secrets.update({key:value}),
+                                        get_password=lambda service,key:secrets.get(key))
+        vault.save('synthetic', credentials)
+        client = Client.from_vault(vault, 'synthetic')
+        try:
+            self.assertEqual(client.credentials.refresh_token, 'SYNTHETIC_REFRESH')
+            self.assertEqual(client.credentials.scopes, [SCOPE])
+        finally:
+            client.close()
+
     def test_official_desktop_endpoints_and_private_file_only(self):
         self.assertEqual(checked_client_config(config()),config())
         for value in ({'web':config()['installed']},{'installed':{**config()['installed'],'token_uri':'https://evil.invalid/token'}}):

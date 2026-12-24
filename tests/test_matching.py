@@ -1,6 +1,6 @@
 """Search expansions improve suggestions without changing qualification evidence."""
 import unittest
-from jobagent.matching import contains_phrase, title_matches
+from jobagent.matching import contains_phrase, title_matches, career_priority
 from jobagent.discovery import relevance
 from jobagent.screening import screen
 from test_agent import profile, listing
@@ -47,6 +47,20 @@ class TitleMatchingTests(unittest.TestCase):
         self.assertEqual(screen(p, job), before)
         self.assertEqual(before['classification'], 'reasonable stretch')
         self.assertFalse(before['mandatory'][0]['supported'])
+
+    def test_tier_three_and_senior_roles_are_retained_below_junior_titles(self):
+        config = {'terms': ['IT support'], 'locations': [], 'strict_locations': False}
+        junior = relevance(listing(title='Tier I Service Desk Engineer'), profile(), config)
+        senior = relevance(listing(title='Tier III Service Desk Engineer'), profile(), config)
+        self.assertIsNotNone(senior)
+        self.assertGreater(junior['score'], senior['score'])
+        self.assertEqual(career_priority('Tier III Service Desk Engineer')['rank'], 2)
+        self.assertEqual(career_priority('Early Career Electronics Technician')['rank'], 0)
+
+    def test_career_title_heuristic_avoids_material_and_version_number_false_positives(self):
+        for title in ('Lead-free Electronics Assembler', 'Python 3 Developer', 'Service Desk Analyst II'):
+            self.assertEqual(career_priority(title)['rank'], 1)
+        self.assertEqual(career_priority('Senior Junior Developer')['rank'], 2)
 
     def test_stretch_titles_remain_available_but_rank_lower(self):
         config = {'terms': ['software'], 'locations': [], 'strict_locations': False}

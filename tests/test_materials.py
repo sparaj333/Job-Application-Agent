@@ -98,6 +98,29 @@ class PackageStoreTests(unittest.TestCase):
         self.assertEqual(len(self.store.report()['prepared_applications']), 1)
         self.assertFalse(self.store.job(self.job['id'])['submitted_at'])
 
+    def test_handoff_is_current_approved_private_and_has_no_submission_side_effect(self):
+        package = self.prepare()
+        with self.assertRaises(ValueError):
+            self.store.application_handoff(package['id'])
+        self.approve(package)
+        value = self.store.application_handoff(package['id'])
+        self.assertEqual(value['mode'], 'manual')
+        self.assertEqual(value['url'], self.job['url'])
+        self.assertEqual(value['revision'], 1)
+        self.assertNotIn('PRIVATE', str(value))
+        self.assertNotIn('body', value)
+        self.assertFalse(self.store.job(self.job['id'])['submitted_at'])
+        self.store.save_profile(draft_profile())
+        with self.assertRaises(ValueError):
+            self.store.application_handoff(package['id'])
+
+    def test_recorded_submission_blocks_a_second_handoff(self):
+        package = self.prepare()
+        self.approve(package)
+        self.store.transition(self.job['id'], {'status': 'applied', 'submitted_at': str(date.today()), 'note': 'Synthetic actual confirmation'})
+        with self.assertRaises(ValueError):
+            self.store.application_handoff(package['id'])
+
     def test_edit_creates_new_revision_preserves_history_and_clears_approval(self):
         first = self.prepare()
         self.approve(first)

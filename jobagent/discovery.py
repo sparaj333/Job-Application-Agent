@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .screening import norm
-from .matching import contains_phrase, title_matches
+from .matching import contains_phrase, title_matches, career_priority
 from .store import canonical_url, validate_job
 
 DEFAULT_TERMS = ['IT support', 'help desk', 'technician', 'software', 'electronics',
@@ -295,12 +295,13 @@ def relevance(job, profile, config):
     if supported:
         score += min(len(supported), 5)
         reasons.append('Description mentions verified profile facts: ' + ', '.join(supported[:5]) + '. This is not proof of meeting full requirements.')
-    if re.search(r'\b(senior|sr|staff|principal|director|lead|manager)\b', title):
+    career = career_priority(job['title'])
+    if career['rank'] == 2:
         score -= 8
-        reasons.append('Title suggests a more experienced role; retained for stretch review.')
-    if re.search(r'\b(junior|trainee|apprentice|entry.level)\b', title):
+        reasons.append(career['reason'])
+    elif career['rank'] == 0:
         score += 5
-        reasons.append('Title includes an entry-level or training term; verify pay and requirements.')
+        reasons.append(career['reason'])
     return {'score': score, 'reasons': reasons}
 
 

@@ -12,7 +12,9 @@ The source repository is intended to be **public** at <https://github.com/sparaj
 
 The main use case is an older Ubuntu laptop with approximately 6 GB RAM. Keep the implementation lightweight. There are no third-party Python dependencies, containers, cloud backend, API keys, or required account connections for Phase 1.
 
-The dashboard **Setup guide** explains the ordered workflow, saved profile/job counts, background-process limits, restart commands, and private data versus source. It only refreshes local records; it does not enable integrations. See [SETUP_GUIDE.md](docs/SETUP_GUIDE.md). The [read-only Gmail design](docs/GMAIL_INTEGRATION_PLAN.md) records the connector design and remaining owner acceptance; [GMAIL_SETUP.md](docs/GMAIL_SETUP.md) gives local setup. The optional connector uses separate OAuth/keyring libraries and remains off until explicitly enabled.
+The dashboard **Setup guide** explains the ordered workflow, saved profile/job counts, background-process limits, restart commands, and private data versus source. It only refreshes local records; it does not enable integrations. See [SETUP_GUIDE.md](docs/SETUP_GUIDE.md). Approved packages also offer a guarded original-listing/checklist handoff; it sends nothing and blocks previously recorded submissions. Career-level title badges/current local ordering prioritize entry-level suggestions while retaining stretches.
+
+The [read-only Gmail design](docs/GMAIL_INTEGRATION_PLAN.md) records the connector design and remaining owner acceptance; [GMAIL_SETUP.md](docs/GMAIL_SETUP.md) gives local setup. The optional connector uses separate OAuth/keyring libraries and remains off until explicitly enabled.
 
 ## Capability status
 
@@ -226,14 +228,14 @@ Preparation status approval is separate from actual draft generation and documen
 Owner-reported HP acceptance of the preceding Word/Setup version: **144 tests passed, zero skips/failures/errors**, finished 2026-12-24T03:49:23Z. A supplied screenshot showed four imported Remotive jobs. This is evidence for the earlier version and basic discovery/browser operation, not the new Gmail connector. Developer tests below are separate.
 
 
-Most recent completed suite run in the development environment: **2026-12-23**, after adding the optional read-only Gmail connector and schema-6 migration. No real mailbox or applicant database was read during development. Application tests used temporary storage and mocked provider responses; no real applicant database or live feed was used.
+Most recent completed suite run in the development environment: **2026-12-23**, after adding the optional Gmail connector, title career priority, and guided manual application handoff. No real mailbox or applicant database was read during development. Application tests used temporary storage and mocked provider responses; no real applicant database or live feed was used.
 
 | Check | Result | Limit |
 | --- | --- | --- |
-| Python tests | 165 discovered; 154 passed, 11 explicitly skipped, 0 failures/errors | Eleven real localhost HTTP tests could not create sockets in the development sandbox |
+| Python tests | 170 discovered; 158 passed, 12 explicitly skipped, 0 failures/errors | Eleven real localhost HTTP tests could not create sockets; one installed-SDK check skipped because optional Gmail packages are absent |
 | In-memory HTTP workflow | Passed as part of the suite | Exercises request parsing/routes/protections without a real listening socket |
 | Public-feed discovery | Passed synthetic adapter, transport, import, duplicate-preservation, source interval, scheduler, failure, and v1-to-v2 migration tests | Live provider/network/browser checks remain unverified |
-| Optional Gmail | 19 synthetic tests for OAuth configuration, vault refusal/redaction, transport bounds, claim/retry/cancel/account/idempotency/migration plus protected routes | Optional libraries are absent in the sandbox; actual SDK/keyring/browser/mail acceptance is pending |
+| Optional Gmail | 19 synthetic tests for OAuth configuration, vault refusal/redaction, transport bounds, claim/retry/cancel/account/idempotency/migration plus protected routes and one optional SDK configuration/credential-roundtrip test | Optional libraries are absent in the sandbox; actual SDK/keyring/browser/mail acceptance is pending |
 | Local email intake | Synthetic MIME, duplicate-message/job, approval/dismissal, atomic tracking, folder failure/cache, route, and schema-2-to-3 checks passed | No online mailbox connection or full browser acceptance |
 | SQLite, screening, diagnostics | Passed as part of the suite | Synthetic data only; not independent verification of applicant facts |
 | Word exports | Synthetic ZIP/XML structure, readable Unicode/escaped text, privacy exclusions, approval/staleness and HTTP format checks | LibreOffice headless conversion produced no output in the sandbox; desktop layout acceptance remains required |
@@ -275,7 +277,7 @@ Future connectors must use documented, permitted APIs/workflows. Do not bypass C
 3. Decide the primary working Git checkout, verify clean source-only commits, and add lightweight CI using synthetic fixtures. Choose a license if external reuse is intended.
 4. Expand employer coverage and complete owner acceptance of Phase 2C read-only Gmail: optional libraries, native credential store, consent callback, bounded labeled test messages, retry/disconnect. The connector reuses the private proposal queue and account/provider-message idempotency. Local .eml export/import remains a supported offline path.
 5. Extend Phase 3 with richer verified-fact tailoring, PDF layout, and reviewed provider adapters while retaining immutable revisions and exact-content local approval.
-6. Implement Phase 4 only for documented permitted methods, with explicit per-action approval, duplicate-submission controls, and confirmation evidence. Add local scheduling without automatic employer messages.
+6. Extend the implemented manual handoff only through documented permitted platform adapters, with explicit per-action approval, duplicate-submission controls, and confirmation evidence. Add local scheduling without automatic employer messages.
 
 See [PLAN.md](PLAN.md) for the full phase plan and [the continuation prompt](docs/HANDOFF_PROMPT.md) to transfer this context.
 
