@@ -35,21 +35,21 @@ See docs/EMAIL_INTAKE.md. Local resume/letter templates use verified facts
 explicitly marked shareable and confirmed identity. Screening answers require
 human verification, evidence/attestation, and separate eligibility-text consent.
 Edits append revisions; sources/expiry changes stale approvals. Only the latest
-fresh approved package downloads as Markdown. No external submission is enabled. Local reminder tasks can be completed or
+fresh approved package downloads as Word or Markdown. No external submission is enabled. Local reminder tasks can be completed or
 snoozed without changing jobs/draft approvals. An opt-in local-time schedule
 saves one private daily Markdown snapshot per date while the app is running.
 See docs/REMINDERS_REPORTS.md; there are no OS/cloud/email notifications.
 See docs/APPLICATION_DRAFTS.md. No real mailbox was read during development.
 
 Not implemented: broad internet/all-employer discovery, restricted job-board
-connectors, live Gmail synchronization, AI generation, PDF/DOCX export, live
+connectors, live Gmail synchronization, AI generation, PDF export, live
 submission, employer messaging, off-device scheduling, and database sync.
 Only Remotive, Greenhouse, and global Lever have discovery adapters.
 Starter employer cards are opt-in; title expansions suggest roles, never
 establish qualifications or add applicant skills. Other source labels and
 preparation approval must not be presented as working integrations or submissions.
 
-The latest documented suite run had 141 tests: 131 passed and 10 real localhost
+The latest documented suite run had 144 tests: 134 passed and 10 real localhost
 HTTP tests were skipped because the development environment blocked sockets.
 The dashboard was shown loading in an owner-provided screenshot; full browser
 acceptance and native Windows remain unverified. Re-run appropriate checks

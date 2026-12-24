@@ -40,3 +40,7 @@ Create a synthetic local reminder due today, mark it done, reopen/snooze it, and
 ## Explicit authorization-record choice
 
 With synthetic profile data only, leave the validity date blank and no-expiry unchecked; screening must request confirmation. A no-expiry choice needs an explicit current-authorization answer and private attestation, with no date selected. Conflicting date/flag or missing evidence must be rejected. Changing the record invalidates local package approvals. No setting may infer export-control eligibility.
+
+## Word download acceptance
+
+Approve a synthetic package, then download the resume, letter, and answers in Word and Markdown. Open `.docx` in LibreOffice or Microsoft Word; inspect headings, bullet text, non-ASCII characters, line breaks, and page layout. Private proof/review/authorization notes must be absent. Unsupported Markdown is literal text. Check that unapproved, stale, superseded, expired, or unresolved packages cannot download Word either. Development ZIP/XML and in-memory route tests do not substitute for this visual check.

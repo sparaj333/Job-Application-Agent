@@ -694,8 +694,10 @@ class Store:
             self.audit(db, 'package_approved_for_local_export', 'package', package_id, f"Revision {row['revision']}; no submission authorized.")
         return self.package(package_id)
 
-    def export_package(self, package_id, kind):
+    def export_package(self, package_id, kind, format="markdown"):
         from .materials import exported
+        from .documents import word_document
+        choice(format, ("markdown", "docx"))
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT * FROM application_packages WHERE id=?', (package_id,)).fetchone()
@@ -705,8 +707,11 @@ class Store:
             if package['effective_status'] != 'approved' or package['problems'] or package['revision'] != package['latest_revision']:
                 raise ValueError('Only the current approved package with resolved checks can be downloaded.')
             content = exported(package['body'], kind)
-            self.audit(db, 'package_downloaded_locally', 'package', package_id, kind)
-            return content, f"{kind}-job-{row['job_id']}-revision-{row['revision']}.md"
+            if format == 'docx':
+                content = word_document(content)
+            self.audit(db, 'package_downloaded_locally', 'package', package_id, kind + ':' + format)
+            extension = 'docx' if format == 'docx' else 'md'
+            return content, f"{kind}-job-{row['job_id']}-revision-{row['revision']}.{extension}"
 
     def reminders(self):
         with self.connect() as db:

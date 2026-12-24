@@ -36,8 +36,9 @@ Acceptance: offline profile → job → screening → review → tracking/report
 - Private screening-question/answer editor; no legal answer inference. Confirmed answers need source facts or private attestation; eligibility answers require separate local-download disclosure consent.
 - Schema-4 immutable-content revisions, source binding, stale approval checks, explicit stretch acknowledgement, protected current-approved downloads, and duplicate-application guards. No external sends.
 
-## Phase 3B — richer application preparation (future increment)
-- Generate local drafts from verified, provenance-linked facts only; annotate unsupported screening questions for user answers. No eligibility guessing.
+## Phase 3B — document export (basic Word implemented; further tailoring planned)
+- Basic Word exports now use standard-library ZIP/XML, the same exact-revision approval gate, and document content only. Headings, bullets, Unicode, literal text; no external resources/macros or hidden proof. PDF and richer layout remain planned.
+- Further tailoring must use verified, provenance-linked facts only; annotate unsupported screening questions for user answers. No eligibility guessing.
 - Resume/letter exports, per-claim traceability, revision history, content preview, explicit approval tied to exact document versions and destination. Sensitive disclosure requires separate explicit consent.
 - Invalidate approvals when profile, listing, answers, or documents change.
 

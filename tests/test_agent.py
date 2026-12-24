@@ -347,6 +347,16 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn('attachment;', headers['Content-Disposition'])
         self.assertNotIn(b'PRIVATE', body)
+        from io import BytesIO
+        from zipfile import ZipFile
+        code, headers, body = self.request('GET', download + '&format=docx')
+        self.assertEqual(code, 200)
+        self.assertEqual(headers['Content-Type'], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+        self.assertIn('.docx', headers['Content-Disposition'])
+        with ZipFile(BytesIO(body)) as archive:
+            self.assertIsNone(archive.testzip())
+            self.assertNotIn(b'PRIVATE', archive.read('word/document.xml'))
+        self.assertEqual(self.request('GET', download + '&format=html')[0], 400)
         self.assertEqual(self.request('GET', '/api/packages')[0], 200)
 
     def test_local_reminder_and_report_routes_never_send_messages(self):

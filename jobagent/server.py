@@ -129,8 +129,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(200, self.server.store.package(int(parts[2])))
                 elif len(parts) == 4 and parts[3] == 'download':
                     kind = parse_qs(parsed.query).get('kind', [''])[0]
-                    content, filename = self.server.store.export_package(int(parts[2]), kind)
-                    self.reply(200, content.encode('utf-8'), 'text/markdown; charset=utf-8', download=filename)
+                    format = parse_qs(parsed.query).get('format', ['markdown'])[0]
+                    content, filename = self.server.store.export_package(int(parts[2]), kind, format)
+                    from .documents import MIME
+                    self.reply(200, content if isinstance(content, bytes) else content.encode('utf-8'),
+                               MIME if format == 'docx' else 'text/markdown; charset=utf-8', download=filename)
                 else:
                     self.reply(404, {'error': 'Package route not found.'})
             except ValueError as exc:
