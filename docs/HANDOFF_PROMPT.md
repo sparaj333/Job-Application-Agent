@@ -1,5 +1,7 @@
 # Copyable development continuation prompt
 
+For a standalone account-transfer guide, use [Personal-account handoff](PERSONAL_ACCOUNT_HANDOFF.md). It includes a self-contained continuation prompt, operational lessons, private-data boundaries, and remaining priorities.
+
 This file is project context, not applicant data. It can be used in a new development session or by another developer if the original chat/account is unavailable. Read [PROJECT_STATUS.md](../PROJECT_STATUS.md), [PLAN.md](../PLAN.md) and the relevant guides too; verify the actual checkout and test results rather than assuming every note is current.
 
 ```text

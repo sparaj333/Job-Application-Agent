@@ -6,6 +6,7 @@ Open **Setup guide** in the dashboard for a walkthrough, then **Find jobs → Sa
 
 ## Project documentation
 
+- **[Personal-account handoff](docs/PERSONAL_ACCOUNT_HANDOFF.md):** standalone project context, a copyable new-chat prompt, restart instructions, privacy boundaries and next priorities if this chat/account becomes unavailable.
 - **[Gmail setup](docs/GMAIL_SETUP.md):** optional read-only connection, OS keyring, filters, bounded checks and disconnect.
 - **[Setup and current automation](docs/SETUP_GUIDE.md):** ordered workflow, restart instructions, private files, and remaining work.
 - **[Read-only Gmail integration plan](docs/GMAIL_INTEGRATION_PLAN.md):** prerequisites, security design, and remaining acceptance checks.
