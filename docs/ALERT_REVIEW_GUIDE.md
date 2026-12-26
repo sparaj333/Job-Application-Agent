@@ -25,13 +25,13 @@ The reprocess option matches the original bytes against the saved digest. It ret
 | --- | --- |
 | Supported LinkedIn-style digest with six visible title/employer·location blocks and embedded direct job links | Separate proposals with each job's own company, title, location, pay, cleaned URL and literal platform job ID; repeated titles are matched using their card context |
 | LinkedIn `/comm/jobs/view/...` email link | Extract the job ID already present in the path and save a clean `/jobs/view/ID` link, without visiting it or retaining tracking parameters |
-| Direct Indeed, Handshake, Greenhouse, Lever or Ashby opening link | Recognize supported link shapes and keep the platform identifier separately from employer requisitions |
+| Direct Indeed, Handshake, Greenhouse, Lever, Ashby or Remotive opening link | Recognize supported link shapes and keep the platform identifier separately from employer requisitions |
 | Copied digest text with no hyperlink destinations | Retain the visible job blocks, clearly missing URLs/IDs; never invent the hidden destinations |
 | One-role employer announcement with an explicit requisition | Retain the explicit title/requisition and supported employer sign-off for review |
 | An unfamiliar `Apply Now` destination | Show the labelled address as an unverified application reference; only an explicit owner review can place it into the job URL field |
 | An opaque Indeed tracking reference | Show it as a tracking reference, not a verified opening URL; never decode/follow it or guess its job ID |
 
-**Source job ID** means the identifier explicitly present in a posting link. **Employer requisition ID** means a number/code the employer explicitly supplied. They may be different. Known-link ID conflicts are rejected rather than silently saved. Saving from a recognized board URL retains a source label such as `Email alert · LinkedIn`.
+**Source job ID** means the identifier explicitly present in a posting link. **Employer requisition ID** means a number/code the employer explicitly supplied. They may be different. Known-link ID conflicts are rejected rather than silently saved. Older saved records also display IDs already present in supported posting links without rewriting stored records or invalidating approvals. A separately labelled feed-record ID identifies the discovery record and is not silently substituted for a different posting ID. Saving from a recognized board URL retains a source label such as `Email alert · LinkedIn`.
 
 For multi-job alerts, the editable excerpt contains that proposal's extracted summary rather than the entire digest. This keeps another employer's salary or role out of the selected opportunity. The full saved email preview remains available for comparison. Required/preferred qualifications and eligibility remain unreviewed until you check the real listing.
 

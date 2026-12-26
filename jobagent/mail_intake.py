@@ -107,6 +107,8 @@ def job_link(value):
             return url if re.search(r'/(?:stu/)?jobs/[^/]+', path) else None
         if host in ('jobs.lever.co', 'jobs.ashbyhq.com'):
             return url if re.fullmatch(r'/[A-Za-z0-9_-]+/[A-Za-z0-9_-]{8,100}/?', p.path) else None
+        if host in ('remotive.com','www.remotive.com'):
+            return url if source_job_id(url) else None
         # Direct public employer/ATS job paths only. No redirects are followed.
         return url if re.search(r'/(?:jobs?|careers|positions?|openings?)/[^/]+', path) else None
     except (ValueError, TypeError):
@@ -136,6 +138,9 @@ def source_job_id(value):
         if host in ('jobs.lever.co','jobs.ashbyhq.com'):
             match = re.fullmatch(r'/[^/]+/([A-Za-z0-9_-]{8,100})/?',p.path)
             return match[1] if match else ''
+        if host in ('remotive.com','www.remotive.com'):
+            match = re.fullmatch(r'/remote-jobs/[^/]+/[^/]+-([0-9]{1,30})/?',p.path)
+            return match[1] if match else ''
     except (ValueError, TypeError):
         pass
     return ''
@@ -145,7 +150,7 @@ def listing_source(value):
     try:
         host = urlsplit(value).hostname or ''
         for domain,label in (('linkedin.com','LinkedIn'),('indeed.com','Indeed'),('joinhandshake.com','Handshake'),
-                             ('greenhouse.io','Greenhouse'),('lever.co','Lever'),('ashbyhq.com','Ashby')):
+                             ('greenhouse.io','Greenhouse'),('lever.co','Lever'),('ashbyhq.com','Ashby'),('remotive.com','Remotive')):
             if host == domain or host.endswith('.'+domain):
                 return label
     except ValueError:

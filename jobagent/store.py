@@ -293,7 +293,9 @@ class Store(GmailStore):
 
     @staticmethod
     def unpack(row, profile):
+        from .mail_intake import source_job_id
         job = json.loads(row['body'])
+        job['source_job_id'] = job.get('source_job_id') or source_job_id(job['url'])
         job.update({key: row[key] for key in ('id', 'status', 'submitted_at', 'created', 'updated')})
         job['screening'] = screen(profile, job)
         from .matching import career_priority
@@ -387,7 +389,7 @@ class Store(GmailStore):
 
     @staticmethod
     def discovery_item(item):
-        return {'source_key': item['source_key'], 'first_seen': item['first_seen'],
+        return {'source_key': item['source_key'], 'external_id': item['external_id'], 'first_seen': item['first_seen'],
                 'last_seen': item['last_seen'], 'relevance': json.loads(item['relevance'])}
 
     def discovery_config(self):

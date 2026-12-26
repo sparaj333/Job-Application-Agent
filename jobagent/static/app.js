@@ -97,6 +97,7 @@ function showDetail(id) {
   if (job.eligibility_evidence) body.append(node('h3', 'Private eligibility review'), node('p', job.eligibility_evidence));
   body.append(node('p', `Deadline: ${job.deadline || 'not recorded'} · Follow-up: ${job.follow_up || 'not set'}`, 'hint'));
   if (job.source_job_id || job.requisition_id) body.append(node('p', `Source job ID: ${job.source_job_id || 'not extracted'} · Employer requisition ID: ${job.requisition_id || 'not supplied'}`, 'hint'));
+  if (job.discovery?.external_id) body.append(node('p', `Feed record ID (${job.discovery.source_key}): ${job.discovery.external_id}`, 'hint'));
   if (job.recruiter) body.append(node('p', 'Recruiter / contact: ' + job.recruiter));
   if (job.submitted_at) body.append(node('p', 'Externally submitted on: ' + job.submitted_at));
   const details = node('details'); details.append(node('summary', 'Full listing text'), node('pre', job.description || 'Not recorded.')); body.append(details);

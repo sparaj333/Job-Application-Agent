@@ -10,6 +10,7 @@ import unittest
 from jobagent.mail_intake import job_link, parse_email, source_job_id
 from jobagent.store import Store, validate_job
 from test_agent import listing
+from test_materials import draft_profile
 
 JOBS = [
     ('101001','Software Engineer - New Grad','Example Graduate Employer','Santa Monica, CA',''),
@@ -97,6 +98,7 @@ class AlertExtractionTests(unittest.TestCase):
             'https://job-boards.greenhouse.io/example/jobs/12345':'12345',
             'https://school.joinhandshake.com/stu/jobs/98765':'98765',
             'https://www.indeed.com/viewjob?jk=abc123&from=mail':'abc123',
+            'https://remotive.com/remote-jobs/software-dev/synthetic-role-12345':'12345',
         }
         for url,identity in urls.items():
             with self.subTest(url=url):
@@ -165,6 +167,24 @@ class OriginalReprocessTests(unittest.TestCase):
         self.assertEqual(job['requisition_id'],'')
         self.assertEqual(job['screening']['classification'],'eligibility confirmation required')
         self.assertFalse(job['submitted_at'])
+
+    def test_existing_saved_link_id_is_displayed_without_rewriting_records(self):
+        job=self.store.save_job(listing(url='https://www.linkedin.com/jobs/view/12345'))
+        with self.store.connect() as db:
+            row=db.execute('SELECT body FROM jobs WHERE id=?',(job['id'],)).fetchone()
+            legacy=json.loads(row['body']);legacy.pop('source_job_id')
+            original=json.dumps(legacy)
+            db.execute('UPDATE jobs SET body=? WHERE id=?',(original,job['id']))
+        self.store.save_profile(draft_profile())
+        package=self.store.generate_package(job['id'],{})
+        self.store.approve_package(package['id'],{'revision':1,'content_confirmed':True,'note':'Synthetic current-source review'})
+        before=self.store.audit_events()
+        self.assertEqual(self.store.job(job['id'])['source_job_id'],'12345')
+        self.assertEqual(self.store.jobs()[0]['source_job_id'],'12345')
+        self.assertEqual(self.store.audit_events(),before)
+        self.assertEqual(self.store.package(package['id'])['effective_status'],'approved')
+        with self.store.connect() as db:
+            self.assertEqual(db.execute('SELECT body FROM jobs WHERE id=?',(job['id'],)).fetchone()[0],original)
 
 
 if __name__ == '__main__':unittest.main()
