@@ -1,10 +1,14 @@
 # Project status and developer handoff
 
-Last reviewed: **2026-12-25**. This is a description of the inspected code, not a guarantee about an arbitrary checkout. Update it when behavior, tests, dependencies, or deployment assumptions change.
+Last reviewed: **2026-12-26**. This is a description of the inspected code, not a guarantee about an arbitrary checkout. Update it when behavior, tests, dependencies, or deployment assumptions change.
 
 ## Completed release acceptance — 2026-12-25
 
 [Hosted run 51882041352](https://github.com/sparaj333/Job-Application-Agent/actions/runs/51882041352) passed Python 3.10 core, Python 3.12 with optional Gmail libraries, and isolated real Chromium/Firefox + LibreOffice acceptance. The browsers exercised forms, discovery/review, revision approval, Word downloads, manual handoff, simulated tracking, health, mobile layout and source-edit download protection. LibreOffice rendered four downloaded documents plus a 120-row fixture; expected Unicode/text, private-proof exclusions, page boundaries and complete pagination passed. Recovery tests also passed. Read [the evidence and boundaries](docs/ACCEPTANCE_RESULTS.md). Test tools run only in CI/development; runtime dependencies remain unchanged. No owner records or real employer/mailbox operations were used. Exact HP/Dell desktop preferences and physical power failure are not claimed as tested.
+
+## Alert usability increment — 2026-12-26
+
+The previous acceptance results describe controlled fixtures, not every real alert format. Missing job IDs, rejected supported ATS links, multi-job digest pairing and recovery of original embedded links are now explicit regression cases. The parser separates platform posting IDs from employer requisitions; recognizes supported LinkedIn/Indeed/Handshake/Greenhouse/Lever/Ashby link shapes; pairs supported digest cards with their own fields; and uses per-job excerpts rather than the full digest. Original .eml reprocessing is an explicit pending-only action, retains superseded history and blocks replacement when the message has reviewed decisions. Source jobs remain unreviewed until owner review. Tracking destinations are references only, never fetched or decoded. Read [the practical alert guide](docs/ALERT_REVIEW_GUIDE.md). These changes do not claim the owner's exact private .eml was read or that all templates work.
 
 ## Purpose and current stage
 

@@ -13,9 +13,9 @@ SOURCE_FILES = (
     'jobagent/store.py', 'jobagent/screening.py', 'jobagent/discovery.py', 'jobagent/ashby.py', 'jobagent/matching.py', 'jobagent/mail_intake.py', 'jobagent/materials.py', 'jobagent/documents.py', 'jobagent/gmail.py', 'jobagent/gmail_store.py', 'jobagent/reminders.py', 'jobagent/backup.py', 'jobagent/shortlist.py', 'jobagent/health.py',
     'jobagent/static/index.html', 'jobagent/static/app.js',
     'jobagent/static/style.css',
-    'tests/test_agent.py', 'tests/test_diagnostics.py', 'tests/test_discovery.py', 'tests/test_ashby.py', 'tests/test_matching.py', 'tests/test_mail_intake.py', 'tests/test_materials.py', 'tests/test_documents.py', 'tests/test_gmail.py', 'tests/test_reminders.py', 'tests/test_authorization.py', 'tests/test_backup.py', 'tests/test_shortlist.py', 'tests/test_health.py', 'tests/test_acceptance.py',
+    'tests/test_agent.py', 'tests/test_diagnostics.py', 'tests/test_discovery.py', 'tests/test_ashby.py', 'tests/test_matching.py', 'tests/test_mail_intake.py', 'tests/test_materials.py', 'tests/test_documents.py', 'tests/test_gmail.py', 'tests/test_reminders.py', 'tests/test_authorization.py', 'tests/test_backup.py', 'tests/test_shortlist.py', 'tests/test_health.py', 'tests/test_acceptance.py', 'tests/test_alert_extraction.py',
     'tests/acceptance_server.py', 'tests/browser_acceptance.cjs', 'tests/document_acceptance.py',
-    'docs/GITHUB_SETUP.md', 'docs/SETUP_GUIDE.md', 'docs/GMAIL_INTEGRATION_PLAN.md', 'docs/GMAIL_SETUP.md', 'docs/LOCAL_CHECK.md', 'docs/HANDOFF_PROMPT.md', 'docs/PERSONAL_ACCOUNT_HANDOFF.md', 'docs/DISCOVERY.md', 'docs/EMAIL_INTAKE.md', 'docs/APPLICATION_DRAFTS.md', 'docs/REMINDERS_REPORTS.md', 'docs/BACKUP_RECOVERY.md', 'docs/RELEASE_ACCEPTANCE.md', 'docs/ACCEPTANCE_RESULTS.md',
+    'docs/GITHUB_SETUP.md', 'docs/SETUP_GUIDE.md', 'docs/GMAIL_INTEGRATION_PLAN.md', 'docs/GMAIL_SETUP.md', 'docs/LOCAL_CHECK.md', 'docs/HANDOFF_PROMPT.md', 'docs/PERSONAL_ACCOUNT_HANDOFF.md', 'docs/DISCOVERY.md', 'docs/EMAIL_INTAKE.md', 'docs/APPLICATION_DRAFTS.md', 'docs/REMINDERS_REPORTS.md', 'docs/BACKUP_RECOVERY.md', 'docs/RELEASE_ACCEPTANCE.md', 'docs/ACCEPTANCE_RESULTS.md', 'docs/ALERT_REVIEW_GUIDE.md',
 )
 
 

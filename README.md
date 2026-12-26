@@ -8,6 +8,7 @@ Open **Setup guide** in the dashboard for a walkthrough, then **Find jobs → Sa
 
 ## Project documentation
 
+- **[Job-alert troubleshooting and review](docs/ALERT_REVIEW_GUIDE.md):** recover embedded links from originals, separate multi-job digests, distinguish source IDs/requisitions, reprocess pending proposals and verify one alert end to end.
 - **[Completed acceptance results](docs/ACCEPTANCE_RESULTS.md):** verified Chromium/Firefox workflows, mobile layout, LibreOffice rendering/pagination and recovery evidence; tested boundaries and optional extensions.
 - **[Private backup and recovery](docs/BACKUP_RECOVERY.md):** consistent snapshots, verification, non-overwriting restore and private second-laptop transfer. Archives are not encrypted.
 - **[Release acceptance](docs/RELEASE_ACCEPTANCE.md):** complete synthetic workflow coverage and remaining owner browser/Word checks.

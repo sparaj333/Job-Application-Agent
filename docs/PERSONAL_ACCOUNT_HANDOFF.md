@@ -13,6 +13,10 @@ Repository: <https://github.com/sparaj333/Job-Application-Agent>
 
 The local application requires **no ChatGPT subscription, OpenAI API key, or AI model**. Changing ChatGPT accounts does not remove the installed application or its database. Access to school-managed chat history and tools depends on the institution; this document does not assume continued access. This file also does not transfer private records between computers.
 
+## Current practical limitation — job-alert extraction
+
+Controlled acceptance passed, but the owner reported real alerts missing IDs/links. The 2026-12-26 increment addresses known digest/link shapes and explicit original-file reprocessing; see [the alert guide](ALERT_REVIEW_GUIDE.md). Keep distinguishing fixture success from a verified private original. Do not mark all email formats complete or read private mailbox/database contents without specific authorization. Source posting IDs and employer requisitions are separate. Reviewed decisions are protected; opaque tracking and absent hyperlinks cannot be reconstructed.
+
 ## Copyable continuation prompt
 
 ```text

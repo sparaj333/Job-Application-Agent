@@ -1,6 +1,6 @@
 /* Development/CI only. Run with pinned Playwright; never target a live server. */
 const assert = require('node:assert/strict');
-const {spawn} = require('node:child_process');
+const {spawn, execFileSync} = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const readline = require('node:readline');
@@ -144,9 +144,34 @@ async function run(name, engine) {
     assert.equal(saved.status,200);
     const blocked = await page.evaluate(async id => (await fetch(`/api/packages/${id}/download?kind=resume&format=docx`)).status, before.at(-1).id);
     assert.equal(blocked,400);
+    await page.setViewportSize({width:1280,height:900});
+    await nav('email');
+    const original = execFileSync(python, ['-c', "import sys; sys.path.insert(0,'tests'); from test_alert_extraction import digest; sys.stdout.buffer.write(digest())"], {cwd:root});
+    await page.locator('#email-files').setInputFiles({name:'synthetic-digest.eml',mimeType:'message/rfc822',buffer:original});
+    await page.locator('#email-refresh-original').check();
+    await page.locator('#import-email-files').click();
+    await waitFor(async () => (await page.locator('#email-import-status').innerText()).includes('6 refreshed proposal(s)') && await page.locator('#email-events .card').count() === 6, 'Original email did not recover six job proposals.');
+    assert.equal(await page.locator('#email-events .card').count(),6);
+    await page.locator('#email-events .card').first().getByRole('button',{name:'Review proposal →',exact:true}).click();
+    const review = page.locator('#email-review-dialog');
+    assert.equal(await review.getByLabel('Source job ID — extracted from link; verify',{exact:true}).inputValue(),'101001');
+    assert.equal(await review.getByLabel('Employer requisition ID — only if explicitly shown',{exact:true}).inputValue(),'');
+    assert.equal(await review.getByLabel('Original job URL — verify',{exact:true}).inputValue(),'https://www.linkedin.com/jobs/view/101001');
+    assert.doesNotMatch(await review.getByLabel('Listing text / reviewed alert excerpt',{exact:true}).inputValue(),/Example Payments/);
+    await review.getByLabel('Private review / evidence note',{exact:true}).fill('Synthetic original alert and selected posting reviewed.');
+    await review.getByRole('button',{name:'Save reviewed decision',exact:true}).click();
+    await waitFor(async () => (await state()).jobs.length === 2, 'Reviewed email proposal did not become an opportunity.');
+    const emailJob = (await state()).jobs.find(job => job.source.includes('LinkedIn'));
+    assert.equal(emailJob.source_job_id,'101001');
+    assert.equal(emailJob.requisition_id,'');
+    assert.equal(emailJob.screening.classification,'eligibility confirmation required');
+    await page.locator('#import-email-files').click();
+    await waitFor(async () => (await page.locator('#email-error').innerText()).includes('reviewed decisions'), 'Reprocessing did not preserve reviewed decisions.');
+    assert.equal((await state()).jobs.length,2);
+    await page.screenshot({path:path.join(output,`${name}-email-workflow.png`),fullPage:true});
     assert.deepEqual(errors, [], 'Browser JavaScript errors occurred.');
     assert.deepEqual(outbound, [], 'Application attempted an external browser request.');
-    summary.browsers.push({name, profile:true, discovery:true, review:true, downloads:true, manual_handoff:true, simulated_tracking:true, health:true, mobile:true, stale_download_blocked:true, external_requests:0, page_errors:0});
+    summary.browsers.push({name, profile:true, discovery:true, review:true, downloads:true, manual_handoff:true, simulated_tracking:true, health:true, mobile:true, stale_download_blocked:true, original_email_reprocessed:true, six_job_links_and_ids:true, email_saved_as_job:true, reviewed_email_preserved:true, external_requests:0, page_errors:0});
   } finally {
     if (browser) await browser.close();
     lines.close();

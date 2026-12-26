@@ -35,6 +35,13 @@ def main():
         raise SystemExit('This synthetic fixture accepts no real-data paths.')
     with tempfile.TemporaryDirectory(prefix='jobagent-browser-acceptance-') as folder:
         store = Store(Path(folder)/'private')
+        from test_alert_extraction import digest
+        imported = store.import_email(digest())
+        # Emulate an older parser's single pending unknown proposal. The browser
+        # must recover the original's six links through the real upload form.
+        with store.connect() as db:
+            db.execute('DELETE FROM email_events WHERE message_id=?',(imported['message_id'],))
+            db.execute("INSERT INTO email_events(message_id,kind,payload) VALUES(?,'unknown','{}')",(imported['message_id'],))
         server = LocalServer(0, store)
         server.discovery = DiscoveryService(store, synthetic_feed)
         # No scheduler starts. Explicit discovery uses only the fixture above.

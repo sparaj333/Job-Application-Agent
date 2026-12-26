@@ -90,9 +90,10 @@ def validate_profile(raw):
     return profile
 
 def validate_job(raw):
+    from .mail_intake import source_job_id
     job = {key: text(raw.get(key, ''), limit) for key, limit in (
         ('employer', 300), ('title', 300), ('location', 500), ('salary', 1000),
-        ('description', 50000), ('requisition_id', 300), ('recruiter', 2000),
+        ('description', 50000), ('requisition_id', 300), ('source_job_id', 200), ('recruiter', 2000),
         ('eligibility_evidence', 4000), ('incompatibility_reason', 4000))}
     if not job['employer'] or not job['title']:
         raise ValueError('Employer and position are required.')
@@ -102,6 +103,10 @@ def validate_job(raw):
                closed=boolean(raw.get('closed', False)),
                requirements_reviewed=boolean(raw.get('requirements_reviewed', False)),
                export_review=choice(raw.get('export_review', 'unknown'), ('unknown', 'clear')))
+    identifier = source_job_id(job['url'])
+    if identifier and job['source_job_id'] and identifier != job['source_job_id']:
+        raise ValueError('The source job ID conflicts with the posting link. Review both before saving.')
+    job['source_job_id'] = job['source_job_id'] or identifier
     if job['export_review'] == 'clear' and not job['eligibility_evidence']:
         raise ValueError('Eligibility clearance requires a private review note with source/evidence.')
     return job
@@ -502,12 +507,35 @@ class Store(GmailStore):
                          pending_count=db.execute("SELECT COUNT(*) FROM email_events WHERE status='pending'").fetchone()[0])
             return state
 
-    def import_email(self, raw, filename=''):
+    def import_email(self, raw, filename='', refresh_pending=False):
         from .mail_intake import parse_email
+        boolean(refresh_pending)
         message = parse_email(raw, filename)
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            if refresh_pending:
+                existing = db.execute('SELECT id FROM email_messages WHERE digest=?', (message['digest'],)).fetchone()
+                if existing:
+                    return self._refresh_email(db, existing['id'], message)
             return self._insert_email(db, message)
+
+    def _refresh_email(self, db, message_id, message):
+        rows = db.execute('SELECT * FROM email_events WHERE message_id=? ORDER BY id', (message_id,)).fetchall()
+        if any(row['status'] not in ('pending','superseded') for row in rows):
+            raise ValueError('This message has reviewed decisions. They are preserved; pending proposals must be reviewed manually rather than replaced from the original.')
+        pending = [row for row in rows if row['status'] == 'pending']
+        current = [{'kind':row['kind'],'payload':json.loads(row['payload'])} for row in pending]
+        db.execute('UPDATE email_messages SET body=?,warnings=? WHERE id=?',
+                   (message['body'],json.dumps(message['warnings']),message_id))
+        if current == message['proposals']:
+            self.audit(db, 'email_original_reparsed', 'email', message_id, 'Same original bytes; preview refreshed, pending proposals unchanged. No job/status changed.')
+            return {'message_id':message_id,'duplicate':True,'proposals':0,'refreshed':0}
+        db.execute("UPDATE email_events SET status='superseded' WHERE message_id=? AND status='pending'", (message_id,))
+        for event in message['proposals']:
+            db.execute('INSERT INTO email_events(message_id,kind,payload) VALUES(?,?,?)',
+                       (message_id,event['kind'],json.dumps(event['payload'])))
+        self.audit(db, 'email_original_reparsed', 'email', message_id, 'Same original bytes; pending proposals superseded, history retained. No job/status changed.')
+        return {'message_id':message_id,'duplicate':True,'proposals':len(message['proposals']),'refreshed':len(message['proposals'])}
 
     def _insert_email(self, db, message):
         existing = db.execute('SELECT id FROM email_messages WHERE digest=?', (message['digest'],)).fetchone()
@@ -565,7 +593,9 @@ class Store(GmailStore):
             if action == 'create_job':
                 if event['kind'] != 'job_alert' or not isinstance(raw.get('job'), dict):
                     raise ValueError('Choose a job-alert proposal and review its listing fields first.')
-                job = validate_job({**raw['job'], 'source': 'Email alert', 'requirements_reviewed': False,
+                from .mail_intake import listing_source
+                source = listing_source(raw['job'].get('url',''))
+                job = validate_job({**raw['job'], 'source': 'Email alert · '+source, 'requirements_reviewed': False,
                                     'export_review': 'unknown', 'eligibility_evidence': '', 'incompatibility_reason': ''})
                 identity = norm(job['employer']) + '|' + (('req:' + norm(job['requisition_id'])) if job['requisition_id']
                             else ('role:' + norm(job['title']) + '|' + norm(job['location'])))

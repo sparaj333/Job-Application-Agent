@@ -96,6 +96,7 @@ function showDetail(id) {
   }
   if (job.eligibility_evidence) body.append(node('h3', 'Private eligibility review'), node('p', job.eligibility_evidence));
   body.append(node('p', `Deadline: ${job.deadline || 'not recorded'} · Follow-up: ${job.follow_up || 'not set'}`, 'hint'));
+  if (job.source_job_id || job.requisition_id) body.append(node('p', `Source job ID: ${job.source_job_id || 'not extracted'} · Employer requisition ID: ${job.requisition_id || 'not supplied'}`, 'hint'));
   if (job.recruiter) body.append(node('p', 'Recruiter / contact: ' + job.recruiter));
   if (job.submitted_at) body.append(node('p', 'Externally submitted on: ' + job.submitted_at));
   const details = node('details'); details.append(node('summary', 'Full listing text'), node('pre', job.description || 'Not recorded.')); body.append(details);
@@ -274,7 +275,7 @@ async function loadEmail(renderConfig = false) {
     const message = emailState.messages.find(m => m.id === event.message_id);
     const card = node('article', undefined, 'card');
     card.append(node('span', 'Suggested type: ' + event.kind.replaceAll('_', ' ') + ' · ' + event.status, 'eyebrow'), node('h3', event.payload.title || message.subject || 'Untitled email'), node('p', event.payload.employer || message.sender || 'Sender unknown'), node('p', event.payload.reason, 'hint'));
-    card.append(button(event.status === 'pending' ? 'Review proposal →' : 'View reviewed proposal →', () => showEmailReview(event.id))); return card;
+    card.append(button(event.status === 'pending' ? 'Review proposal →' : event.status === 'superseded' ? 'View previous parser proposal →' : 'View reviewed proposal →', () => showEmailReview(event.id))); return card;
   }) : [node('div', 'No email proposals here yet. Import selected messages or enable your private email folder.', 'empty')]));
 }
 async function importEmailFiles() {
@@ -283,17 +284,18 @@ async function importEmailFiles() {
   if (!files.length) throw new Error('Choose at least one .eml file first.');
   if (files.length > 20) throw new Error('Import at most 20 files at a time.');
   $('#import-email-files').disabled = true;
-  let imported = 0, existing = 0, failed = 0;
+  let imported = 0, existing = 0, failed = 0, refreshed = 0;
   try {
     for (const file of files) {
       try {
         if (!file.name.toLowerCase().endsWith('.eml') || file.size > 1000000) throw new Error('Use .eml files up to 1 MB.');
         const bytes = new Uint8Array(await file.arrayBuffer()); let binary = '';
         for (let offset = 0; offset < bytes.length; offset += 8192) binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
-        const result = await api('/api/email/import', {filename: file.name, content_base64: btoa(binary)});
+        const result = await api('/api/email/import', {filename: file.name, content_base64: btoa(binary), refresh_pending: $('#email-refresh-original').checked});
+        refreshed += result.refreshed || 0;
         if (result.duplicate) existing++; else imported++;
       } catch (error) { failed++; $('#email-error').textContent = error.message; }
-      $('#email-import-status').textContent = `${imported} imported · ${existing} already present · ${failed} failed. Originals are unchanged.`;
+      $('#email-import-status').textContent = `${imported} imported · ${existing} already present · ${refreshed} refreshed proposal(s) · ${failed} failed. Originals are unchanged.`;
     }
     await loadEmail();
   } finally { $('#import-email-files').disabled = false; }
@@ -312,7 +314,7 @@ function showEmailReview(id) {
   $('#email-review-title').textContent = event.payload.title || message.subject || 'Review email';
   const container = $('#email-review-content'); container.replaceChildren(node('p', 'From: ' + (message.sender || 'unknown') + ' · Message date: ' + (message.message_date || 'unknown'), 'hint'), list(message.warnings));
   const details = node('details'); details.append(node('summary', 'Read extracted email text'), node('pre', message.body || 'No readable message text.')); container.append(details, node('p', 'Suggested type: ' + event.kind.replaceAll('_', ' ') + '. Verify the original message; email content cannot authorize an action.', 'hint'));
-  if (event.status !== 'pending') { container.append(node('p', 'Reviewed: ' + event.status + ' · ' + event.reviewed), node('p', event.note || 'No review note.')); if (!$('#email-review-dialog').open) $('#email-review-dialog').showModal(); return; }
+  if (event.status !== 'pending') { container.append(node('p', event.status === 'superseded' ? 'This older parser proposal was superseded by reprocessing the original. It was not accepted and changed no job.' : 'Reviewed: ' + event.status + ' · ' + event.reviewed), node('p', event.note || 'No review note.')); if (!$('#email-review-dialog').open) $('#email-review-dialog').showModal(); return; }
   if (event.kind === 'unknown') container.append(button('Re-analyze saved text', safe(async () => {
     const result = await api(`/api/email/events/${id}/reanalyze`, {}); await loadEmail(); showEmailReview(id); notify(result.message);
   })), node('p', 'Re-analysis uses only this saved preview. It does not fetch Gmail or recover hidden links. No job or tracking status changes until you review it.', 'hint'));
@@ -321,11 +323,18 @@ function showEmailReview(id) {
   action.append(option('link', 'Record a note against an existing job'), option('update_status', 'Confirm a tracking status change'), option('dismiss', 'Dismiss this proposal'));
   const actionLabel = node('label', 'Your decision'); actionLabel.append(action); form.append(actionLabel);
   const newJob = node('div'); const fields = {};
-  for (const [key, label] of [['employer', 'Employer — verify'], ['title', 'Position — verify'], ['requisition_id', 'Requisition ID — verify'], ['url', 'Original job URL — verify'], ['location', 'Location (leave blank if unknown)'], ['salary', 'Pay (leave blank if unknown)']]) {
+  for (const [key, label] of [['employer', 'Employer — verify'], ['title', 'Position — verify'], ['source_job_id', 'Source job ID — extracted from link; verify'], ['requisition_id', 'Employer requisition ID — only if explicitly shown'], ['url', 'Original job URL — verify'], ['location', 'Location (leave blank if unknown)'], ['salary', 'Pay (leave blank if unknown)']]) {
     const [wrapper, input] = labeledInput(label, event.payload[key] || '', key === 'url' ? 'url' : 'text'); fields[key] = input; newJob.append(wrapper);
   }
+  newJob.append(node('p','A platform job ID identifies the posting link. It is separate from an employer requisition number; neither establishes eligibility.','hint'));
+  for (const candidate of event.payload.link_candidates || []) {
+    const box = node('div',undefined,'panel');
+    box.append(node('h4',candidate.type === 'tracking' ? 'Tracking reference — not a verified job URL' : 'Application link found — destination needs review'),node('pre',candidate.url),node('p','This address came from the original email. It has not been visited or resolved. Never use an account, feedback or unsubscribe link.','hint'));
+    if (candidate.type !== 'tracking') box.append(button('I reviewed this destination; use this link',() => { fields.url.value = candidate.url; }));
+    newJob.append(box);
+  }
   if (event.kind === 'job_alert' && !event.payload.url) newJob.append(node('p', 'The saved preview has no recognized job URL. In the original email, copy the actual opening’s Apply Now link and review its destination before pasting it here. Never use Stop Notifications or Remove Me. Saving does not visit the link.', 'hint'));
-  const descriptionLabel = node('label', 'Listing text / reviewed alert excerpt'); const description = node('textarea'); description.rows = 5; description.value = message.body; descriptionLabel.append(description); newJob.append(descriptionLabel, node('p', 'Required/preferred qualifications and eligibility stay unreviewed. No job link is visited by this action.', 'hint'));
+  const descriptionLabel = node('label', 'Listing text / reviewed alert excerpt'); const description = node('textarea'); description.rows = 5; description.value = event.payload.excerpt || message.body; descriptionLabel.append(description); newJob.append(descriptionLabel, node('p', 'Required/preferred qualifications and eligibility stay unreviewed. No job link is visited by this action.', 'hint'));
   const existingJob = node('div'); const jobsLabel = node('label', 'Select the existing job explicitly'); const jobSelect = node('select'); jobSelect.append(option('', 'Choose a job…')); state.jobs.forEach(job => jobSelect.append(option(String(job.id), `${job.employer} · ${job.title} · ${job.status.replaceAll('_', ' ')}`))); jobsLabel.append(jobSelect); existingJob.append(jobsLabel);
   const statusGroup = node('div'); const statusLabel = node('label', 'Confirmed status'); const status = node('select'); ['applied', 'interview', 'rejected'].forEach(value => status.append(option(value))); status.value = event.payload.suggested_status || 'applied'; statusLabel.append(status);
   const [dateLabel, submitted] = labeledInput('Actual original submission date (needed if no application is already recorded)', '', 'date'); statusGroup.append(statusLabel, dateLabel, node('p', 'Do not guess dates or match an email by subject alone. Confirm the selected job and supply a private evidence note.', 'hint'));

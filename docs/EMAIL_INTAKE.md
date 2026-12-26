@@ -1,5 +1,7 @@
 # Local email-alert intake and review
 
+For missing IDs, opening URLs, or multi-job digests, start with the [practical alert-review guide](ALERT_REVIEW_GUIDE.md). Original-file reprocessing is separate from saved-text re-analysis and normal duplicate import.
+
 This increment processes email files you explicitly provide. It extracts direct job links and suggests reviewable application-tracking events. It does **not** log in to Gmail, synchronize an online mailbox, send/reply/forward messages, open attachments, fetch links, or automatically change application statuses.
 
 ## Use selected email files

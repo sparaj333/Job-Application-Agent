@@ -247,7 +247,7 @@ class MailStoreTests(unittest.TestCase):
         result = self.store.review_email_event(event['id'], raw)
         self.assertFalse(result['already_reviewed'])
         job = self.store.jobs()[0]
-        self.assertEqual(job['source'], 'Email alert')
+        self.assertEqual(job['source'], 'Email alert · Employer / other')
         self.assertFalse(job['requirements_reviewed'])
         self.assertEqual(job['export_review'], 'unknown')
         self.assertEqual(job['status'], 'new')

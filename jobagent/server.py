@@ -218,7 +218,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == '/api/email/check':
                 result = self.server.email.trigger()
             elif self.path == '/api/email/import':
-                result = self.server.store.import_email(decode_upload(raw), raw.get('filename', ''))
+                result = self.server.store.import_email(decode_upload(raw), raw.get('filename', ''), raw.get('refresh_pending',False))
             elif self.path.startswith('/api/email/events/'):
                 parts = self.path.strip('/').split('/')
                 if len(parts) != 5 or parts[4] not in ('review','reanalyze'):
