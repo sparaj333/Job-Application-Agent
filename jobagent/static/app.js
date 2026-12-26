@@ -132,6 +132,7 @@ async function audit() { const events = await api('/api/audit'); $('#audit-conte
 async function tab(name) {
   for (const el of document.querySelectorAll('.tab')) el.hidden = el.id !== name;
   for (const el of document.querySelectorAll('nav button')) el.classList.toggle('active', el.dataset.tab === name);
+  if (name === 'opportunities') await refresh();
   if (name === 'setup') await loadSetup();
   if (name === 'reminders') await loadReminders(true);
   if (name === 'packages') await loadPackages(true);
@@ -242,7 +243,7 @@ async function loadDiscovery(renderConfig = false) {
   table.append(head, body); $('#discovery-history').replaceChildren(data.runs.length ? table : node('p', 'No searches have run yet.', 'hint'));
   if (data.running && !discoveryPoll) {
     discoveryPoll = setInterval(safe(async () => { await loadDiscovery(); await refresh(); }), 3000);
-  } else if (!data.running && discoveryPoll) { clearInterval(discoveryPoll); discoveryPoll = null; await refresh(); }
+  } else if (!data.running) { if (discoveryPoll) clearInterval(discoveryPoll); discoveryPoll = null; await refresh(); }
 }
 async function saveDiscovery(event) {
   event.preventDefault(); $('#discovery-error').textContent = '';
