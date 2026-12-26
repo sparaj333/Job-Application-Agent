@@ -15,7 +15,7 @@ The local application requires **no ChatGPT subscription, OpenAI API key, or AI 
 
 ## Current practical limitation — job-alert extraction
 
-Controlled acceptance passed, but the owner reported real alerts missing IDs/links. The 2026-12-26 increment addresses known digest/link shapes and explicit original-file reprocessing; see [the alert guide](ALERT_REVIEW_GUIDE.md). Keep distinguishing fixture success from a verified private original. Do not mark all email formats complete or read private mailbox/database contents without specific authorization. Source posting IDs and employer requisitions are separate. Reviewed decisions are protected; opaque tracking and absent hyperlinks cannot be reconstructed.
+Controlled acceptance passed, but the owner reported real alerts missing IDs/links. The 2026-12-26 increment addresses known digest/link shapes and explicit original-file reprocessing; see [the alert guide](ALERT_REVIEW_GUIDE.md). Expanded Chromium/Firefox original-file reprocessing and reviewed-job creation passed in run 51941358857; it also exposed/fixed a fast-search refresh bug. Keep distinguishing fixture success from a verified private original. Do not mark all email formats complete or read private mailbox/database contents without specific authorization. Source posting IDs and employer requisitions are separate. Reviewed decisions are protected; opaque tracking and absent hyperlinks cannot be reconstructed.
 
 ## Copyable continuation prompt
 

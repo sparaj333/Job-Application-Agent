@@ -16,6 +16,14 @@ before Git actions; ordinary clones may not use that layout. Preserve user work.
 The code repository is public; private applicant data, emails, credentials,
 documents and diagnostic logs must never be committed or packaged.
 
+Current usability focus: job-alert extraction. Read docs/ALERT_REVIEW_GUIDE.md.
+Supported digest/link forms now extract source IDs separately from employer
+requisitions. Explicit original-byte reprocessing replaces pending proposals
+only, keeps superseded history, and protects reviewed decisions. Expanded
+Chromium/Firefox acceptance passed in run 51941358857 and found/fixed stale
+Opportunities after fast discovery. No private original was inspected; never
+claim every real email format works or fabricate missing links/IDs.
+
 Runtime: Python 3.10+ / SQLite / plain HTML-CSS-JavaScript, one local user,
 127.0.0.1:8765 only. Core features need no third-party Python dependencies.
 Optional read-only Gmail needs requirements-gmail.txt in a virtual environment

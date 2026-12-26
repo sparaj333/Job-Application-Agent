@@ -1,5 +1,7 @@
 """Customer-shaped digest/ATS cases, not a mailbox or invented missing links."""
 from email.message import EmailMessage
+from email import policy
+from email.parser import BytesParser
 import json
 from pathlib import Path
 import tempfile
@@ -62,6 +64,24 @@ class AlertExtractionTests(unittest.TestCase):
             self.assertFalse(p['payload']['url'])
             self.assertFalse(p['payload']['source_job_id'])
             self.assertIn('url',p['payload']['missing_fields'])
+
+    def test_duplicate_logo_and_title_links_do_not_duplicate_or_mispair_jobs(self):
+        message=BytesParser(policy=policy.default).parsebytes(digest())
+        part=message.get_body(preferencelist=('html',))
+        content=part.get_content()
+        for identity,*_ in JOBS:
+            opening=f'<a href="https://www.linkedin.com/comm/jobs/view/{identity}/?trackingId=SYNTHETIC&amp;refId=MAIL">'
+            content=content.replace(opening,opening+'<img alt="Company logo"></a>'+opening)
+        part.set_content(content,subtype='html')
+        proposals=parse_email(message.as_bytes())['proposals']
+        self.assertEqual(len(proposals),6)
+        self.assertEqual([(p['payload']['source_job_id'],p['payload']['employer']) for p in proposals],[(j[0],j[2]) for j in JOBS])
+
+    def test_ambiguous_or_nonjob_platform_identifiers_are_rejected(self):
+        for url in ('https://www.linkedin.com/jobs/?currentJobId=1&currentJobId=2',
+                    'https://www.indeed.com/viewjob?jk=one&jk=two',
+                    'https://www.linkedin.com/jobs/view/not-an-id'):
+            self.assertIsNone(job_link(url))
 
     def test_salary_never_leaks_from_a_following_job_block(self):
         message=EmailMessage();message['Subject']='Your job alert for developer'
