@@ -46,9 +46,6 @@ jobs:
   browser-and-documents:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      JOBAGENT_ACCEPTANCE_OUTPUT: ${{ runner.temp }}/jobagent-synthetic-acceptance
-      NODE_PATH: ${{ runner.temp }}/jobagent-browser-tools/node_modules
     steps:
       - uses: actions/checkout@v7
         with:
@@ -66,10 +63,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends libreoffice-writer poppler-utils fonts-dejavu-core
       - name: Exercise real Chromium and Firefox with disposable synthetic data
         id: browser
+        env:
+          JOBAGENT_ACCEPTANCE_OUTPUT: ${{ runner.temp }}/jobagent-synthetic-acceptance
+          NODE_PATH: ${{ runner.temp }}/jobagent-browser-tools/node_modules
         run: node tests/browser_acceptance.cjs
       - name: Render Word downloads and verify text, margins and pagination
         id: documents
-        run: python tests/document_acceptance.py --output "$JOBAGENT_ACCEPTANCE_OUTPUT"
+        run: python tests/document_acceptance.py --output "$RUNNER_TEMP/jobagent-synthetic-acceptance"
       - name: Acceptance result — ${{ steps.browser.outputs.result || steps.documents.outputs.result || 'passed' }}
         if: always()
         run: python -c "print('Only synthetic records are used; see the test steps and retained evidence.')"
