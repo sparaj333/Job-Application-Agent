@@ -25,6 +25,7 @@ reports/
 .ssh/
 logs/
 backups/
+*.jobagent-backup
 dist/
 *.zip
 *.tar

@@ -234,6 +234,17 @@ class StoreTests(unittest.TestCase):
 
 
 class HTTPTests(unittest.TestCase):
+    def test_health_requires_local_session_and_exposes_no_credentials(self):
+        self.assertEqual(self.request('GET','/api/health')[0],401)
+        _,headers,_=self.request('GET','/')
+        self.cookie=headers['Set-Cookie'].split(';')[0]
+        status,_,body=self.request('GET','/api/health')
+        self.assertEqual(status,200)
+        value=json.loads(body)
+        self.assertIn('sources',value)
+        for secret in ('credential_key','refresh_token','client_secret'):
+            self.assertNotIn(secret,body.decode())
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.store = Store(Path(self.tmp.name) / 'private')

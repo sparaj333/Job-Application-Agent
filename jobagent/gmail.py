@@ -22,6 +22,7 @@ DEFAULT_SETTINGS = {'enabled':False, 'scheduled':False, 'query':'', 'since':'',
 PAGE_SIZE = 20
 MAX_RESPONSE = 1_500_000
 MISSING_DEPENDENCIES = 'Install the optional Gmail dependencies in a virtual environment first.'
+REAUTH_REQUIRED = 'Gmail authorization expired or was revoked. Pause imports, disconnect locally, then run the local Gmail connect command and review consent again. No messages were sent.'
 
 
 class GmailError(ValueError):
@@ -173,7 +174,9 @@ class Client:
             start=clock.monotonic()
             with self.session.get(API+path,params=params or {},timeout=(10,15),max_allowed_time=30,
                                   stream=True,allow_redirects=False) as response:
-                if response.status_code in (401,403):
+                if response.status_code == 401:
+                    raise GmailError(REAUTH_REQUIRED)
+                if response.status_code == 403:
                     raise GmailError('Gmail denied read access. Check API/consent settings or reconnect locally.')
                 if response.status_code==429 or response.status_code>=500:
                     raise GmailError('Gmail is temporarily unavailable or rate-limited. A later check will retry with backoff.')
@@ -191,7 +194,16 @@ class Client:
                 return result
         except GmailError:
             raise
-        except Exception:
+        except Exception as exc:
+            # Never expose refresh responses, tokens, or provider error bodies.
+            try:
+                from google.auth.exceptions import RefreshError
+            except ImportError:
+                RefreshError = ()
+            if isinstance(exc, RefreshError):
+                if getattr(exc, 'retryable', False):
+                    raise GmailError('Gmail authorization refresh is temporarily unavailable. Wait for the next allowed check; saved credentials and provider backoff are retained.') from None
+                raise GmailError(REAUTH_REQUIRED) from None
             raise GmailError('Gmail could not be read. Check network access, consent, and the local credential store; private provider details are omitted.') from None
 
     def close(self):

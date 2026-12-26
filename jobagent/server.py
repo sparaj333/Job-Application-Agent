@@ -117,6 +117,10 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == '/api/gmail':
             self.server.store.record_access(self.path)
             self.reply(200, {**self.server.store.gmail_state(), 'dependencies_available': dependencies_available()})
+        elif self.path == '/api/health':
+            from .health import workspace_health
+            self.server.store.record_access(self.path)
+            self.reply(200, workspace_health(self.server.store, dependencies_available()))
         elif self.path == '/api/email':
             self.server.store.record_access(self.path)
             state = self.server.store.email_state()

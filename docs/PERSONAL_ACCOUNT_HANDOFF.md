@@ -63,10 +63,12 @@ Do not delete or reset the database, credentials, .venv, or existing checkout.
 The original workspace may use a separate publication checkout under
 dist/github-upload-8g1ddu4q; inspect before Git actions. Normal clones need not.
 
-Next priorities: safe private backup/restore with synthetic recovery tests;
-one complete verified-profile-to-reviewed-package acceptance workflow;
-actionable Gmail renewal/source health; daily best-jobs shortlist and richer
-pay/commute/location preferences. More alert formats and sources can follow.
+Reliability update: private snapshot/verify/new-workspace restore, synthetic
+discovery-to-approved-Word/manual-tracking coverage, saved connection health,
+actionable Gmail renewal errors and daily shortlist/pay/arrangement/commute
+preferences are implemented. Read docs/BACKUP_RECOVERY.md and
+docs/RELEASE_ACCEPTANCE.md. Next: owner browser/Word/private restore acceptance;
+then targeted alert formats, source coverage and layout polish.
 Do not assume all listing links, descriptions or qualifications are verified.
 
 Work incrementally: implement one bounded feature, test and fix failures,
@@ -110,7 +112,7 @@ Indeed, LinkedIn, Handshake, Keysight, Sonoma County Job Link and CalJOBS are su
 | Downloaded resumes/letters and personal evidence | Owner-controlled private locations | No |
 | Clean source ZIP | `dist/Job-Application-Agent-source.zip` | Safe source distribution after allowlist review |
 
-XDG variables and an explicit `--data-dir` can change defaults. The current database schema is **6**. Private directories/files have restrictive permissions, but the SQLite database is **not encrypted**. GitHub is not a backup of private job-search records. There is no implemented encrypted backup/restore helper or database merge/synchronization service. Each laptop has independent data and Gmail authorization. Never overwrite one laptop's database with another's casually; a proper private backup plan is the next priority.
+XDG variables and an explicit `--data-dir` can change defaults. The current database schema is **6**. Private directories/files have restrictive permissions, but the SQLite database is **not encrypted**. GitHub is not a backup of private job-search records. There is no implemented encrypted backup/restore helper or database merge/synchronization service. Each laptop has independent data and Gmail authorization. Never overwrite one laptop's database with another's casually; use the implemented [private snapshot and recovery workflow](BACKUP_RECOVERY.md). Restores never overwrite existing workspaces and require renewed integration/approval review.
 
 ## Running and checking the existing HP installation
 
@@ -144,19 +146,21 @@ For a new Ubuntu clone, follow [GitHub and second-laptop setup](GITHUB_SETUP.md)
 - A suggestion score is not verified qualification or legal eligibility. Remote labels may still have country/state restrictions. Imported claims and recruiter assertions never become verified applicant facts automatically.
 - A dashboard 401 may reflect a stale/missing local browser session; reopen the numeric local address and refresh. Keep the server terminal running. Report persistent sanitized errors; do not share private request bodies or credentials.
 
-## What remains before deeper tuning
+## Reliability update and remaining acceptance
 
-1. **Private backup and recovery:** explicit source/data separation, consistent database backup, safe restore checks using synthetic data, power-loss recovery and second-laptop instructions. Never test destructive recovery on the real database.
-2. **End-to-end acceptance:** verified/shareable facts → discovered listing → mandatory/preferred and eligibility review → truthful draft → exact revision approval → actual Word visual inspection → manual tracking. Use disposable records and no real submission during development.
-3. **Operational health:** clear provider errors, Gmail token renewal/reconnect and recoverable scheduling failures. Broader live-provider/mail-format checks remain owner acceptance, not simulated test claims.
-4. **Daily shortlist:** richer pay, commute, location/remote, training and career preferences, with explainable best-next-job ranking separate from unresolved eligibility.
-5. Later: additional permitted sources, multi-job alert parsing, improved document layouts/PDF, optional OS startup, scalability/pagination and optional consented model assistance. Automatic submissions remain outside current enabled behavior.
+1. **Private backup and recovery is implemented:** consistent snapshots, checksum/schema/integrity checks, synthetic recovery coverage and private second-laptop instructions. Archives are unencrypted. Owner recovery exercises and physical power-loss testing remain separate; never reset real data for testing.
+2. **Synthetic end-to-end coverage is implemented:** discovered listing → explicit source review → exact draft approval → Word XML/privacy checks → manual handoff → simulated tracking and duplicate guards. Owner browser/Word visual acceptance remains.
+3. **Saved health and renewal guidance is implemented:** Setup guide displays local source/Gmail state without probing; revoked/expired refresh errors give safe reconnect guidance. Broader live provider/revocation acceptance remains.
+4. **Daily shortlist is implemented:** transparent career, explicit USD pay, work arrangement and acceptable commute-area preferences. Eligibility remains a separate visible classification; no travel-time/hours/currency/legal assumptions.
+5. Later extensions: more permitted sources and digest formats, layout/PDF, optional OS startup, encrypted backup UX, multi-device merging or consented model assistance. Automatic submissions remain disabled.
+
+Use [backup/recovery](BACKUP_RECOVERY.md) and [release acceptance](RELEASE_ACCEPTANCE.md) before relying on the installation daily.
 
 Do not invent a completion percentage. Discovery and intake are working, but quality, recovery and complete user acceptance matter more than raw listing counts.
 
 ## Evidence, architecture and development rules
 
-The prior code/discovery increment was `94bdc44ba10094089118e905904cb109058f13f4`; the documentation baseline before this document was `ea3c2dd2864cf792dbd7793a358bd3775542c949`. Hosted checks for those baselines succeeded (runs `51554215437` and `51556174196`). Use GitHub Actions for the latest commit's actual result. Some development sandboxes cannot bind local sockets; skipped HTTP tests there are not equivalent to passing HTTP tests. CI requires HTTP tests and covers Python 3.10 core plus Python 3.12 with optional Gmail libraries. It uses synthetic records/fake credentials and does not contact employers or read the owner's mailbox.
+Historical baseline before the reliability update: the prior code/discovery increment was `94bdc44ba10094089118e905904cb109058f13f4`; the documentation baseline before this document was `ea3c2dd2864cf792dbd7793a358bd3775542c949`. Hosted checks for those baselines succeeded (runs `51554215437` and `51556174196`). Use GitHub Actions for the latest commit's actual result. Some development sandboxes cannot bind local sockets; skipped HTTP tests there are not equivalent to passing HTTP tests. CI requires HTTP tests and covers Python 3.10 core plus Python 3.12 with optional Gmail libraries. It uses synthetic records/fake credentials and does not contact employers or read the owner's mailbox.
 
 Owner reports established basic dashboard, direct discovery and Gmail import use. That does not verify every source, every email format, legal eligibility, document layout or recovery path. Word ZIP/XML structure has automated checks; final appearance still needs a real word processor. No Windows parity or power-loss recovery guarantee has been established.
 
@@ -168,6 +172,7 @@ Important files:
 - `mail_intake.py`, `gmail.py`, `gmail_store.py`: private MIME proposals and optional OAuth/read-only polling.
 - `materials.py`, `documents.py`, `reminders.py`: verified-fact drafts, Word output and local schedules.
 - `jobagent/static/`: browser interface; `tests/`: automated coverage; `.github/workflows/checks.yml`: CI.
+- `backup.py`, `shortlist.py`, `health.py` under `jobagent/`: private recovery, explained review ranking and saved-state guidance.
 - `package_source.py`: explicit publication allowlist. Add new safe documentation here so future source ZIPs include it.
 
 Keep the dashboard bound to loopback; no public hosting/tunnels, account passwords in configuration, arbitrary URL fetching, CAPTCHA bypass or employer contact. All application facts must come from owner-verified evidence. Private immigration information must never be shared externally without specific consent. Exporting a reviewed local document is not permission to submit it. Audit actions without logging sensitive payloads.

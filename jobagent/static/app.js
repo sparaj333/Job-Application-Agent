@@ -52,11 +52,14 @@ function addFact(fact = {}) {
 }
 function renderProfile() {
   const form = $('#profile-form');
+  const prefs = state.profile.job_preferences || {arrangement: 'any', minimum_pay: 0, pay_period: 'year', commute_locations: []};
+  for (const [key, value] of Object.entries(prefs)) form.elements['preference_' + key].value = Array.isArray(value) ? value.join('\n') : value;
   for (const [key, value] of Object.entries(state.profile)) { if (key !== 'facts' && form.elements[key]) { if (form.elements[key].type === 'checkbox') form.elements[key].checked = value === true; else form.elements[key].value = Array.isArray(value) ? value.join('\n') : value; } }
   $('#facts').replaceChildren(); state.profile.facts.forEach(addFact);
 }
 async function saveProfile(event) {
   event.preventDefault(); const raw = Object.fromEntries(new FormData(event.target)); raw.locations = split(raw.locations); raw.identity_confirmed = event.target.elements.identity_confirmed.checked; raw.authorization_no_expiry = event.target.elements.authorization_no_expiry.checked;
+  raw.job_preferences = {arrangement: raw.preference_arrangement, minimum_pay: Number(raw.preference_minimum_pay), pay_period: raw.preference_pay_period, commute_locations: split(raw.preference_commute_locations)};
   raw.facts = [...document.querySelectorAll('.fact-row')].map(row => { const [category, value, evidence] = row.querySelectorAll('select,input:not([type=checkbox])'); return {category: category.value, value: value.value, evidence: evidence.value, verified: row.querySelectorAll('[type=checkbox]')[0].checked, shareable: row.querySelectorAll('[type=checkbox]')[1].checked}; });
   await api('/api/profile', raw); await refresh(); notify('Profile saved. Any preparation approvals now require a new review.');
 }
@@ -119,7 +122,10 @@ async function report() {
   (data.discovery_runs || []).slice(0, 5).forEach(run => searches.append(node('p', `${run.source_key}: ${run.status} · ${run.counts.added || 0} new${run.error ? ' · ' + run.error : ''}`, run.error ? 'error' : 'hint')));
   if (!(data.discovery_runs || []).length) searches.append(node('p', 'No searches recorded yet.', 'hint'));
   const groups = [['New opportunities', 'new_opportunities'], ['Awaiting review', 'awaiting_review'], ['Approved for preparation', 'approved_for_preparation'], ['Prepared applications', 'prepared_applications'], ['Pending employer decisions', 'pending_decisions'], ['Deadlines in seven days', 'upcoming_deadlines'], ['Follow-ups due', 'follow_ups_due'], ['Expired / closed', 'expired']];
-  $('#report-content').replaceChildren(searches, ...groups.map(([label, key]) => { const section = node('article', undefined, 'panel'); section.append(node('h3', label + ' · ' + data[key].length)); if (key === 'prepared_applications') section.append(node('p', data.preparation_note, 'hint')); if (!data[key].length) section.append(node('p', 'None recorded.', 'hint')); data[key].forEach(j => section.append(button(`${j.employer} · ${j.title}${key === 'upcoming_deadlines' ? ' · ' + j.deadline : ''}${key === 'follow_ups_due' ? ' · ' + j.follow_up : ''}`, () => showDetail(j.id)))); return section; }));
+  const shortlist = node('article', undefined, 'panel'); shortlist.append(node('h3', 'Your daily shortlist'), node('p', 'Up to ten active opportunities, ordered for review. Set pay, work arrangement and commute preferences in Applicant profile. This is not qualification or eligibility clearance.', 'hint'));
+  if (!(data.daily_shortlist || []).length) shortlist.append(node('p', 'No active review candidates recorded.', 'hint'));
+  (data.daily_shortlist || []).forEach(j => { const item = node('div', undefined, 'panel'); item.append(button(`${j.employer} · ${j.title} · priority ${j.shortlist_score}`, safe(() => showDetail(j.id))), node('p', j.shortlist_note), list(j.shortlist_reasons)); shortlist.append(item); });
+  $('#report-content').replaceChildren(shortlist, searches, ...groups.map(([label, key]) => { const section = node('article', undefined, 'panel'); section.append(node('h3', label + ' · ' + data[key].length)); if (key === 'prepared_applications') section.append(node('p', data.preparation_note, 'hint')); if (!data[key].length) section.append(node('p', 'None recorded.', 'hint')); data[key].forEach(j => section.append(button(`${j.employer} · ${j.title}${key === 'upcoming_deadlines' ? ' · ' + j.deadline : ''}${key === 'follow_ups_due' ? ' · ' + j.follow_up : ''}`, () => showDetail(j.id)))); return section; }));
 }
 async function audit() { const events = await api('/api/audit'); $('#audit-content').replaceChildren(...events.map(e => { const tr = node('tr'); [e.timestamp, e.action, `${e.entity} ${e.entity_id}`, e.detail].forEach(x => tr.append(node('td', x))); return tr; })); }
 async function tab(name) {
@@ -450,6 +456,9 @@ safe(init)();
 
 async function loadSetup() {
   await refresh();
+  const health = await api('/api/health');
+  const healthPanel = $('#setup-health'); healthPanel.replaceChildren(node('h3', 'Saved connection health'), node('p', health.note), node('h4', 'Gmail: ' + health.gmail.status.replaceAll('_', ' ')), node('p', health.gmail.action), button('Open Email inbox', safe(() => tab('email'))), node('h4', 'Public discovery: ' + (health.discovery_enabled ? 'enabled' : 'off')));
+  health.sources.forEach(source => healthPanel.append(node('p', `${source.source_key} · ${source.enabled ? 'selected' : 'off'} · last success: ${source.last_success ? new Date(source.last_success).toLocaleString() : 'none recorded'}${source.next_due ? ' · next check: ' + new Date(source.next_due).toLocaleString() : ''}${source.last_error ? ' · ' + source.last_error : ''}`, source.last_error ? 'error' : 'hint')));
   const facts = state.profile.facts || [];
   const verified = facts.filter(fact => fact.verified);
   const shareable = verified.filter(fact => fact.shareable && ['skill', 'education', 'experience', 'certification'].includes(fact.category));

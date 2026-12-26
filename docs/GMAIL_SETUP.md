@@ -93,3 +93,10 @@ Dependency imports are now checked before a sync slot is claimed, so a missing-l
 ## Testing-mode authorization renewal
 
 Google documents that an External OAuth app in Testing receives refresh tokens that expire after seven days unless only basic identity scopes are requested. This connector uses Gmail read-only, so that exception does not apply. A later reconnect may be necessary even though the job database/source is intact. This is separate from any ChatGPT subscription. Review [Google's current token-expiration rules](https://developers.google.com/identity/protocols/oauth2#expiration) when diagnosing renewal; do not silently publish the Google app or change consent settings as a workaround. Clear, owner-controlled renewal/reconnect handling is planned hardening work.
+
+
+## Saved health and authorization renewal guidance (2026-12-25)
+
+Open **Setup guide → Saved connection health** for local next steps and the last saved public-source success/error/check times. Opening health does not read the OS keyring, poll Gmail, enable sources, or reset cooldowns. An enabled saved configuration is not proof the current provider connection works.
+
+HTTP 401 or an SDK refresh failure now gives a fixed, privacy-safe expired/revoked authorization message. Pause imports, use **Disconnect and remove local credentials** under Email inbox, then reconnect from your Ubuntu terminal using the documented local Desktop client file. Review the account, label/date bounds and read consent before enabling imports again. This does not delete saved proposals, tracking or profiles. Provider errors and consent responses are never logged verbatim. HTTP 403 still calls for checking Gmail API/consent settings in the correct Cloud project; it does not prove token expiry. Do not change the Google app's audience/publication status or request broader scopes just to clear an error. Retryable SDK refresh failures instead advise waiting for the next allowed check and keep credentials/backoff; they do not request unnecessary disconnection. Existing Testing-mode renewal limits still apply.

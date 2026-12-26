@@ -37,3 +37,8 @@ Synthetic tests cover duplicate tasks, overdue/snooze/completion handling, stale
 ## Local acceptance
 
 Use synthetic data and a disposable database. Add a reminder due today, check it appears in the live report, mark it done, then reopen/snooze it and verify the due list changes. Confirm no listing/status/draft approval is modified. Save a snapshot; change a task or add another job and verify the live report changes while the saved snapshot stays unchanged. Enable a schedule earlier than the current local time, wait for a scheduler check with the app running, restart, and confirm only one snapshot exists for that day. Inspect downloaded Markdown for private-note exclusions. No real employer contact is involved.
+
+
+## Daily shortlist and preferences (2026-12-25)
+
+The live report and newly saved snapshots include up to ten active, unsubmitted opportunities in a daily shortlist. Applicant profile now lets you set work arrangement, acceptable commute-area text, and minimum advertised USD pay per year or hour. Career/title cues, explicit matching pay, location text and near deadlines contribute explained review-order points. No hours, exchange rates or travel times are assumed. Unknown or lower pay, uncertain arrangements and reasonable stretches remain reviewable. The job's qualification/eligibility classification is displayed separately and is never cleared by ranking. Saving profile preferences invalidates preparation approvals like other profile edits. Previously saved snapshots remain unchanged.

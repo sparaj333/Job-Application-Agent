@@ -29,3 +29,8 @@ The implemented local workflow covers profile, storage, supported-feed discovery
 Still needed: real-laptop/browser/provider acceptance, wider verified employer coverage, live acceptance of the optional Gmail OAuth/keyring connection, richer evidence-backed tailoring and PDF layout, and permitted platform-specific application assistance. External submission and employer communications remain disabled. A broad estimate is around two-thirds of the feature areas prototyped, not a measured completion or production-readiness score.
 
 GitHub synchronizes source/documentation, not the private database or logs. A Dell clone has separate local records by default. See [GITHUB_SETUP.md](GITHUB_SETUP.md) before transferring or publishing anything.
+
+
+## Reliability tools added 2026-12-25
+
+Use [private backup/recovery](BACKUP_RECOVERY.md) before upgrades or transferring records to another laptop. The snapshot tool verifies SQLite data and restores only to a new directory; archives contain private records and are not encrypted. Restores start with integrations off and approvals requiring renewed review. Under Applicant profile, set daily shortlist pay/arrangement/commute-area preferences; review the explained shortlist in Daily report. Setup guide displays saved connection health without provider polling. Complete [release acceptance](RELEASE_ACCEPTANCE.md) for your actual browser and Word appearance; automated synthetic workflow success is not a visual or legal determination.

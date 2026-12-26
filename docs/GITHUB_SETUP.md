@@ -104,7 +104,7 @@ Restart with `python3 start.py`. To save local code edits, review `git diff`, st
 
 ## Moving private data separately
 
-Source updates do not synchronize applicant profiles, jobs, or audit history. To move a database, first stop the app on both computers. Use a protected direct transfer or encrypted backup outside GitHub, protect any existing destination database, and keep a backup before replacing anything. Linux defaults are in `~/.local/share/job-agent/` unless a custom data directory was selected. This increment has no automatic two-way database merge: do not overwrite one laptop's independently edited database with the other. A future encrypted backup/restore workflow can make this safer.
+Source updates do not synchronize applicant profiles, jobs, or audit history. Use the implemented [private backup and recovery workflow](BACKUP_RECOVERY.md) to transfer records: stop the app before switching, verify a consistent snapshot, transfer it privately, and restore into a **new** private directory. Existing destination databases are never overwritten. Archives are **not encrypted** by the tool; use private/encrypted storage and keep them out of GitHub and chat. Linux defaults are `~/.local/share/job-agent/` unless a custom directory/XDG setting is selected. There is no two-way merge; do not overwrite independently edited records. Restored automation is off, Gmail needs local reconnection, and document approvals require renewed review.
 
 ## Development environment limitation
 

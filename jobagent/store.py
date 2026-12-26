@@ -57,6 +57,7 @@ def canonical_url(value):
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip('/') or '/', urlencode(sorted(query)), ''))
 
 def validate_profile(raw):
+    from .shortlist import validate_preferences
     profile = {'name': text(raw.get('name', ''), 200), 'email': text(raw.get('email', ''), 300),
                'locations': lines(raw.get('locations', [])), 'private_notes': text(raw.get('private_notes', '')),
                'work_authorization': choice(raw.get('work_authorization', 'unknown'), ('yes', 'no', 'unknown')),
@@ -64,6 +65,7 @@ def validate_profile(raw):
                'authorization_no_expiry': boolean(raw.get('authorization_no_expiry', False)),
                'authorization_evidence': text(raw.get('authorization_evidence', ''), 2000),
                'identity_confirmed': boolean(raw.get('identity_confirmed', False)), 'facts': []}
+    profile['job_preferences'] = validate_preferences(raw.get('job_preferences', {}))
     facts = raw.get('facts', [])
     if not isinstance(facts, list) or len(facts) > 200:
         raise ValueError('Expected at most 200 profile facts.')
@@ -363,11 +365,12 @@ class Store(GmailStore):
             self.audit(db, 'local_view', 'route', route)
 
     def report(self):
+        from .shortlist import daily_shortlist
         jobs = self.jobs()
         today = str(date.today())
         active = [j for j in jobs if j['status'] not in ('withdrawn', 'rejected', 'offer')]
         approved_jobs = {p['job_id'] for p in self.package_queue() if p['effective_status'] == 'approved'}
-        return {'date': today, 'reminder_tasks_due': [task for task in self.reminders() if task['status'] == 'open' and task['due_date'] <= today], 'pending_email_reviews': self.pending_email_count(), 'discovery_runs': self.discovery_state()['runs'][:10], 'new_opportunities': [j for j in jobs if str(datetime.fromisoformat(j['created']).astimezone().date()) == today],
+        return {'date': today, 'daily_shortlist': daily_shortlist(jobs, self.profile()), 'reminder_tasks_due': [task for task in self.reminders() if task['status'] == 'open' and task['due_date'] <= today], 'pending_email_reviews': self.pending_email_count(), 'discovery_runs': self.discovery_state()['runs'][:10], 'new_opportunities': [j for j in jobs if str(datetime.fromisoformat(j['created']).astimezone().date()) == today],
                 'prepared_applications': [j for j in jobs if j['id'] in approved_jobs],
                 'preparation_note': 'Counts include only current approved local packages; no application has been sent by this app.',
                 'awaiting_review': [j for j in active if j['status'] == 'awaiting_review'],

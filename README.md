@@ -4,8 +4,12 @@ A local Python + SQLite application for finding and managing realistic job oppor
 
 Open **Setup guide** in the dashboard for a walkthrough, then **Find jobs → Save and find jobs** to start. Sources include Remotive's public remote-job feed and official employer Greenhouse/Lever/Ashby boards. Use **Add North Bay & Bay Area employers** for LG Electronics, Redwood Credit Union, Atomic Machines and Form Energy; optionally add technical search terms, then **Save and find jobs**. Scheduled checks run while the laptop and app are on. See [automatic discovery](docs/DISCOVERY.md) for setup, coverage, source terms, and limitations. Selected `.eml` files can now be analyzed under **Email inbox**, with an optional private-folder watcher and explicit proposal review. Local resume/cover-letter drafts and reviewed screening answers are available under **Application drafts**. Optional read-only Gmail is available with [local setup](docs/GMAIL_SETUP.md); Guided manual application handoff is available for approved drafts; PDF export and automatic submissions remain planned in [PLAN.md](PLAN.md).
 
+**Reliability update:** Daily report includes an explained shortlist; Applicant profile has pay, arrangement and commute-area preferences. Setup guide shows saved connection health. A private backup/verify/restore command protects SQLite records without overwriting existing workspaces; see [backup instructions](docs/BACKUP_RECOVERY.md). Backups are not encrypted and never belong in GitHub or chat. Complete [local release acceptance](docs/RELEASE_ACCEPTANCE.md) before relying on daily operation.
+
 ## Project documentation
 
+- **[Private backup and recovery](docs/BACKUP_RECOVERY.md):** consistent snapshots, verification, non-overwriting restore and private second-laptop transfer. Archives are not encrypted.
+- **[Release acceptance](docs/RELEASE_ACCEPTANCE.md):** complete synthetic workflow coverage and remaining owner browser/Word checks.
 - **[Personal-account handoff](docs/PERSONAL_ACCOUNT_HANDOFF.md):** standalone project context, a copyable new-chat prompt, restart instructions, privacy boundaries and next priorities if this chat/account becomes unavailable.
 - **[Gmail setup](docs/GMAIL_SETUP.md):** optional read-only connection, OS keyring, filters, bounded checks and disconnect.
 - **[Setup and current automation](docs/SETUP_GUIDE.md):** ordered workflow, restart instructions, private files, and remaining work.

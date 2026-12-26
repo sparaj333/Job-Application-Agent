@@ -1,6 +1,6 @@
 # Project status and developer handoff
 
-Last reviewed: **2026-12-24**. This is a description of the inspected code, not a guarantee about an arbitrary checkout. Update it when behavior, tests, dependencies, or deployment assumptions change.
+Last reviewed: **2026-12-25**. This is a description of the inspected code, not a guarantee about an arbitrary checkout. Update it when behavior, tests, dependencies, or deployment assumptions change.
 
 ## Purpose and current stage
 
@@ -16,6 +16,10 @@ The dashboard **Setup guide** explains the ordered workflow, saved profile/job c
 
 The [read-only Gmail design](docs/GMAIL_INTEGRATION_PLAN.md) records the connector design and remaining owner acceptance; [GMAIL_SETUP.md](docs/GMAIL_SETUP.md) gives local setup. The optional connector uses separate OAuth/keyring libraries and remains off until explicitly enabled.
 
+## Reliability release — 2026-12-25
+
+Private snapshot/recovery, a synthetic complete workflow, saved connection health and explained daily shortlists are implemented. See the reliability completion section below and [release acceptance](docs/RELEASE_ACCEPTANCE.md). Earlier validation rows below describe their historical test scope; consult the latest GitHub Actions run for current code. Local SDK availability can differ from earlier sandbox notes.
+
 ## Capability status
 
 | Area | Implemented now | Remaining work |
@@ -24,7 +28,7 @@ The [read-only Gmail design](docs/GMAIL_INTEGRATION_PLAN.md) records the connect
 | Intake | Automatic public feeds, selected .eml import, opt-in private email-folder reader, manual URLs/details | Expanded employer coverage, renewal/reconnect hardening and broader Gmail-format acceptance |
 | Sources | Remotive, configured Greenhouse/Lever/Ashby boards, and opt-in starter employer cards; manual labels for other sources | Indeed/LinkedIn/Handshake/Keysight/CalJOBS/Job Link integrations and authorized email |
 | Qualification matching | Exact normalized verified claims; separate mandatory/preferred lists; explanations | Reviewed semantic matching and richer education/experience comparisons |
-| Prioritization | Boundary-aware title phrases and related technical roles, location/profile-fact suggestion reasons, lower scores for senior titles, ordering by screening/target field and relevance | Semantic matching, structured pay, commute, and richer training ranking |
+| Prioritization | Boundary-aware technical/career cues, explained daily shortlist, explicit USD pay-period preferences, work arrangement and acceptable commute-area text | Semantic matching, actual travel-time estimates and richer training ranking |
 | Eligibility | Private user-attested work authorization and explicit listing-specific review | Qualified human review remains necessary; no legal determination |
 | Classification | Strong match, reasonable stretch, eligibility confirmation required, incompatible | Better handling of ambiguity without automatic rejection |
 | Review queue | Preparation status plus revision-bound document/answer review, private proof, source freshness, explicit local-export approval | Destination/payload-specific submission approval and interoperability |
@@ -32,8 +36,8 @@ The [read-only Gmail design](docs/GMAIL_INTEGRATION_PLAN.md) records the connect
 | Tracking | Manual tracking, email proposals, local due-task completion/snooze and daily snapshots | Gmail live acceptance, stronger message linking, external notification integrations |
 | Duplicates/expiry | URL and employer/role identity checks; deadline and manual closure flags | Fuzzy employer/posting resolution and permitted availability checks |
 | Daily report | Live report plus opt-in daily local snapshots, history, and private Markdown download | Off-device execution/notifications and richer report querying |
-| Diagnostics | Private transcripts, audit/review records, discovery history, email-folder scan/error counts and cached failures | Broader failure recovery and operational diagnostics |
-| Distribution | Reviewed source-only ZIP/folder builder; GitHub and second-laptop guide | Automatic release workflow, encrypted backup/restore, database merge |
+| Diagnostics | Private transcripts/audit, discovery history, saved connection health, actionable Gmail renewal and transient-refresh guidance | Broader live-provider acceptance and physical recovery testing |
+| Distribution | Reviewed source-only packaging, private snapshot/verify/new-workspace restore, private Dell transfer instructions | Encrypted backup UX, automatic releases, database merge |
 
 ## Automatic job-finding workflow
 
@@ -111,6 +115,9 @@ jobagent/screening.py - deterministic classification and explanations
 | --- | --- |
 | `start.py` | Runs the app or tests while saving stdout/stderr to a private transcript |
 | `jobagent/__main__.py` | Supports `python3 -m jobagent` |
+| `jobagent/backup.py` | Private consistent SQLite snapshots, validation and new-directory-only recovery; no credential transfer |
+| `jobagent/shortlist.py` | Soft pay/arrangement/commute preferences and explained review-order ranking |
+| `jobagent/health.py` | Saved-state provider guidance without network or credential access |
 | `jobagent/server.py` | Loopback server, fixed routes/assets, browser session and request protection |
 | `jobagent/gmail.py` | Optional OAuth via established library, native OS vault, bounded fixed-host GET client, periodic read-only intake, local CLI |
 | `jobagent/gmail_store.py` | Schema-6 sync state, account/provider IDs, atomic proposals, persisted claims/cooldowns, cancellation-safe credentials |
@@ -138,7 +145,7 @@ jobagent/screening.py - deterministic classification and explanations
 
 ### Persistent storage
 
-SQLite schema version: **6**, recorded with `PRAGMA user_version`. Additive migrations preserve schema-1/2 profile, jobs, reviews, audit, and discovery data/settings and add local email tables immutable-content application package revisions, local tasks, daily snapshots, and Gmail connection/checkpoint/item/run metadata (no tokens). Gmail defaults off on upgrade. New discovery and email-folder settings default to disabled; existing discovery settings are preserved. Newer schemas are refused. Stop the app and back up private storage before upgrades. Future migrations still need explicit tests and a backup plan.
+SQLite schema version: **6**, recorded with `PRAGMA user_version`. Additive migrations preserve schema-1/2 profile, jobs, reviews, audit, and discovery data/settings and add local email tables immutable-content application package revisions, local tasks, daily snapshots, and Gmail connection/checkpoint/item/run metadata (no tokens). Gmail defaults off on upgrade. New discovery and email-folder settings default to disabled; existing discovery settings are preserved. Newer schemas are refused. Stop the app and back up private storage before upgrades. Future migrations still need explicit tests and a verified private snapshot; see docs/BACKUP_RECOVERY.md.
 
 | Table | Contents |
 | --- | --- |
@@ -182,6 +189,7 @@ On Ubuntu, database directories are restricted to mode 0700 and database files t
 | GET | `/api/reports/{id}` and `/download` | Session-protected snapshot view/Markdown download |
 | GET | `/api/gmail` | Redacted connection/config/check status and history; no token data |
 | POST | `/api/gmail/settings`, `/check`, `/disconnect` | Explicit filters/enable, bounded read-only trigger, cancel/delete local credentials |
+| GET | `/api/health` | Authenticated saved Gmail/source guidance; no provider/keyring probing |
 | GET | `/api/email` | Private proposals/message previews, folder scan state, pending/failure counts |
 | GET | `/api/audit` | Latest 200 audit events |
 | POST | `/api/profile` | Validate/save profile and invalidate preparation approvals |
@@ -225,10 +233,12 @@ Preparation status approval is separate from actual draft generation and documen
 
 ## Verification evidence
 
+The 2026-12-25 release adds focused backup, shortlist, health and synthetic end-to-end workflow coverage. Current CI runs Python 3.10 core and Python 3.12 with optional Gmail libraries, requires real loopback HTTP tests, checks JavaScript syntax and verifies source-only packaging. Read [the latest Actions results](https://github.com/sparaj333/Job-Application-Agent/actions) for the exact checked commit. Earlier counts below are historical, not the current total.
+
 Owner-reported HP acceptance of the preceding Word/Setup version: **144 tests passed, zero skips/failures/errors**, finished 2026-12-24T03:49:23Z. A supplied screenshot showed four imported Remotive jobs. This is evidence for the earlier version and basic discovery/browser operation, not the new Gmail connector. Developer tests below are separate.
 
 
-Most recent completed suite run in the development environment: **2026-12-23**, after adding the optional Gmail connector, title career priority, and guided manual application handoff. No real mailbox or applicant database was read during development. Application tests used temporary storage and mocked provider responses; no real applicant database or live feed was used.
+Historical development baseline: **2026-12-23**, after adding the optional Gmail connector, title career priority, and guided manual application handoff. No real mailbox or applicant database was read during development. Application tests used temporary storage and mocked provider responses; no real applicant database or live feed was used.
 
 | Check | Result | Limit |
 | --- | --- | --- |
@@ -270,14 +280,16 @@ Never fabricate applicant experience or infer answers to legal screening questio
 
 Future connectors must use documented, permitted APIs/workflows. Do not bypass CAPTCHAs, platform restrictions, or access controls. Treat listing and email contents as untrusted data. Employer communications and submissions need explicit approval tied to the exact destination and reviewed content. Keep live operations disabled while developing and testing.
 
-## Suggested next development sequence
+## Reliability completion and next acceptance
 
-1. Implement and test private backup/restore and a deliberate second-laptop data-transfer workflow. Source synchronization already exists; it does not protect private records.
-2. Complete one end-to-end profile/job/draft approval/Word/manual-tracking acceptance test, with verified information and no real submission during development.
-3. Add clear source-health and Gmail authorization-renewal/reconnect guidance. Keep existing scopes and consent boundaries.
-4. Add a daily realistic shortlist, richer pay/commute/remote/career preferences and clearer relevance explanations, preserving eligibility confirmation and reasonable stretches.
-5. Improve additional sources/email formats and Word/PDF layout as targeted later increments; these do not block initial triage.
-6. Optional future platform adapters need documented permitted methods and separate per-action approval. Automatic submissions/employer messages remain disabled.
+Implemented 2026-12-25: private SQLite backup/verify/restore CLI; synthetic full discovery-to-approved-Word/manual-tracking test; authenticated saved health view and actionable Gmail refresh/reconnect errors; explainable daily shortlist with USD pay, work arrangement and commute-area preferences. No new dependency or schema migration is required. Existing profiles without preferences use neutral defaults; saving preferences follows the existing profile-approval invalidation rule.
+
+- [Backup and recovery](docs/BACKUP_RECOVERY.md): consistent SQLite snapshots with checksum/schema/integrity/reference verification, exclusive archive publication, new-workspace-only restore, schedules off, Gmail disconnected, approvals requiring renewed review. Backups contain private data and are **not encrypted**. They are never source-package files.
+- [Release acceptance](docs/RELEASE_ACCEPTANCE.md): automated synthetic pipeline plus owner browser/Word/restore checks. No claim of physical power-loss or complete live-provider acceptance.
+- Daily report now contains up to ten active unsubmitted review candidates with ranking reasons and unchanged eligibility classifications. Applicant profile has explicit shortlist preferences. Pay compares only explicit USD amounts in the selected period; no hours, currency conversion or travel-time assumptions.
+- Setup guide reads `/api/health` for saved source/Gmail guidance without provider calls or keyring access. Expired/revoked refresh errors and HTTP 401 offer local reauthorization instructions without exposing provider bodies. Existing cooldowns and consent boundaries remain.
+
+Next: perform target-laptop acceptance, then improve specific email formats, permitted source coverage and document layout. Optional PDF/model adapters, encrypted backup UX, OS startup and multi-device merging remain extensions. Automatic submissions and employer messages stay disabled.
 
 See [PLAN.md](PLAN.md) for the full phase plan and [the continuation prompt](docs/HANDOFF_PROMPT.md) to transfer this context.
 
@@ -310,4 +322,4 @@ Direct-discovery expansion: Ashby's documented public posting feed is supported 
 
 The current app operates without ChatGPT or an OpenAI API. Its matching and drafting are local rules/templates; direct job feeds and optional Gmail use their own provider connections. Losing access to a development chat does not delete the installed source, local SQLite records, or OS-keyring credentials. Institution-managed ChatGPT account/history/tool access is a separate matter; keep project documentation independently accessible through the source repository.
 
-Basic live browser/feed intake and Gmail authorization/imports have been owner-reported working. Detailed private installation notes are intentionally excluded from public source. Before relying on unattended daily use, prioritize tested backups, end-to-end document acceptance and authorization health/renewal. The project is usable for initial triage while those reliability tasks are completed; universal job-board parsing is not a prerequisite.
+Basic live browser/feed intake and Gmail authorization/imports have been owner-reported working. Detailed private installation notes are intentionally excluded from public source. The backup, synthetic end-to-end workflow, saved health guidance and daily shortlist reliability increments are implemented. Before relying on unattended use, complete the target-laptop acceptance checklist, including real Word appearance and private recovery. Universal job-board parsing is not a prerequisite.

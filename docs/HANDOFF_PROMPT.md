@@ -93,16 +93,16 @@ employer messaging. Do not turn plans into implemented capabilities.
 Gmail External/Testing refresh-token expiry requires a renewal/reconnect plan;
 review current Google documentation rather than silently changing app audience.
 
-Next priorities, before polishing individual website/email formats:
-1. Private backup/restore and an explicit second-laptop data-transfer workflow.
-   Use synthetic restore tests; never read/reset real applicant storage without
-   the owner's specific authorization. Never include credentials in public files.
-2. End-to-end acceptance: verified profile -> discovered job -> reviewed sources
-   -> approved draft -> Word inspection -> manual tracking with actual evidence.
-   No real application or employer contact during development.
-3. Clear provider/authorization health and actionable reconnect status.
-4. Daily shortlist plus transparent entry-level/location/pay preferences,
-   keeping eligibility confirmation separate from relevance and preserving stretches.
+Reliability increments implemented 2026-12-25: private SQLite snapshot/verify/
+new-workspace-only restore CLI, synthetic discovery-to-reviewed-Word/manual-
+tracking workflow, saved source/Gmail health with actionable refresh errors,
+and an explainable daily shortlist with pay/arrangement/commute preferences.
+Read docs/BACKUP_RECOVERY.md and docs/RELEASE_ACCEPTANCE.md. Backups contain
+private data and are NOT encrypted; never include them in Git or chat. Restores
+start with automation off, Gmail disconnected and approvals requiring review.
+Next: target-laptop browser/Word/private restore acceptance, then targeted
+source/email/layout improvements. Never read/reset real applicant storage
+without the owner's specific authorization. No real submissions in development.
 Optional later work: OS startup, PDF/layout polish, reviewed sources/adapters,
 and additional digest formats. No need to finish every parser before useful triage.
 

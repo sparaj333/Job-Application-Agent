@@ -24,7 +24,7 @@ def render_report(report):
     output = ['# Job search daily report — ' + report['date'], '',
               'This app did not send applications or employer messages when saving this snapshot.', '',
               f"Email proposals awaiting review: {report['pending_email_reviews']}", '']
-    for key, title in (('new_opportunities', 'New opportunities'), ('awaiting_review', 'Jobs awaiting review'),
+    for key, title in (('daily_shortlist', 'Daily shortlist — review priority, not eligibility clearance'), ('new_opportunities', 'New opportunities'), ('awaiting_review', 'Jobs awaiting review'),
                        ('prepared_applications', 'Approved local application packages'),
                        ('pending_decisions', 'Pending employer decisions'), ('upcoming_deadlines', 'Deadlines in seven days'),
                        ('follow_ups_due', 'Follow-up dates recorded on jobs'), ('expired', 'Expired or closed listings')):
@@ -37,6 +37,9 @@ def render_report(report):
                           ' | ' + markdown(job['status']) +
                           (' | deadline ' + job['deadline'] if job['deadline'] else '') +
                           (' | follow-up ' + job['follow_up'] if job['follow_up'] else ''))
+            if key == 'daily_shortlist':
+                output.append('  - ' + markdown(job['shortlist_note']))
+                output.extend('  - ' + markdown(reason) for reason in job['shortlist_reasons'])
         output.append('')
     output.append('## Local reminder tasks due')
     for task in report['reminder_tasks_due']:
