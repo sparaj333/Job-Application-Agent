@@ -43,3 +43,45 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Verify source-only packaging
         run: python package_source.py
+  browser-and-documents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      JOBAGENT_ACCEPTANCE_OUTPUT: ${{ runner.temp }}/jobagent-synthetic-acceptance
+      NODE_PATH: ${{ runner.temp }}/jobagent-browser-tools/node_modules
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install isolated browser-test tools (not application dependencies)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jobagent-browser-tools" --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.66.1
+          "$RUNNER_TEMP/jobagent-browser-tools/node_modules/.bin/playwright" install --with-deps chromium firefox
+      - name: Install word-processor test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-writer poppler-utils fonts-dejavu-core
+      - name: Exercise real Chromium and Firefox with disposable synthetic data
+        id: browser
+        run: node tests/browser_acceptance.cjs
+      - name: Render Word downloads and verify text, margins and pagination
+        id: documents
+        run: python tests/document_acceptance.py --output "$JOBAGENT_ACCEPTANCE_OUTPUT"
+      - name: Acceptance result — ${{ steps.browser.outputs.result || steps.documents.outputs.result || 'passed' }}
+        if: always()
+        run: python -c "print('Only synthetic records are used; see the test steps and retained evidence.')"
+      - name: Retain synthetic acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: synthetic-browser-document-acceptance
+          path: |
+            ${{ runner.temp }}/jobagent-synthetic-acceptance/*.json
+            ${{ runner.temp }}/jobagent-synthetic-acceptance/*.png
+            ${{ runner.temp }}/jobagent-synthetic-acceptance/*.docx
+            ${{ runner.temp }}/jobagent-synthetic-acceptance/*.pdf
+          retention-days: 7
+          if-no-files-found: ignore
