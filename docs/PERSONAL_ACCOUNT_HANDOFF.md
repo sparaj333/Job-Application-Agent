@@ -67,8 +67,10 @@ Reliability update: private snapshot/verify/new-workspace restore, synthetic
 discovery-to-approved-Word/manual-tracking coverage, saved connection health,
 actionable Gmail renewal errors and daily shortlist/pay/arrangement/commute
 preferences are implemented. Read docs/BACKUP_RECOVERY.md and
-docs/RELEASE_ACCEPTANCE.md. Next: owner browser/Word/private restore acceptance;
-then targeted alert formats, source coverage and layout polish.
+docs/RELEASE_ACCEPTANCE.md. Real Chromium/Firefox, mobile, LibreOffice rendering/
+pagination and synthetic recovery acceptance passed in hosted run 51882041352;
+see docs/ACCEPTANCE_RESULTS.md. Next: optional environment-specific review or
+targeted alert formats, source coverage and layout preferences.
 Do not assume all listing links, descriptions or qualifications are verified.
 
 Work incrementally: implement one bounded feature, test and fix failures,
@@ -146,15 +148,15 @@ For a new Ubuntu clone, follow [GitHub and second-laptop setup](GITHUB_SETUP.md)
 - A suggestion score is not verified qualification or legal eligibility. Remote labels may still have country/state restrictions. Imported claims and recruiter assertions never become verified applicant facts automatically.
 - A dashboard 401 may reflect a stale/missing local browser session; reopen the numeric local address and refresh. Keep the server terminal running. Report persistent sanitized errors; do not share private request bodies or credentials.
 
-## Reliability update and remaining acceptance
+## Reliability and acceptance status
 
 1. **Private backup and recovery is implemented:** consistent snapshots, checksum/schema/integrity checks, synthetic recovery coverage and private second-laptop instructions. Archives are unencrypted. Owner recovery exercises and physical power-loss testing remain separate; never reset real data for testing.
-2. **Synthetic end-to-end coverage is implemented:** discovered listing → explicit source review → exact draft approval → Word XML/privacy checks → manual handoff → simulated tracking and duplicate guards. Owner browser/Word visual acceptance remains.
+2. **Synthetic end-to-end coverage is implemented:** discovered listing → explicit source review → exact draft approval → Word XML/privacy checks → manual handoff → simulated tracking and duplicate guards. Real Chromium/Firefox workflow and LibreOffice text/page-boundary/pagination checks have also passed in hosted acceptance. Personal desktop appearance preferences remain environment-specific.
 3. **Saved health and renewal guidance is implemented:** Setup guide displays local source/Gmail state without probing; revoked/expired refresh errors give safe reconnect guidance. Broader live provider/revocation acceptance remains.
 4. **Daily shortlist is implemented:** transparent career, explicit USD pay, work arrangement and acceptable commute-area preferences. Eligibility remains a separate visible classification; no travel-time/hours/currency/legal assumptions.
 5. Later extensions: more permitted sources and digest formats, layout/PDF, optional OS startup, encrypted backup UX, multi-device merging or consented model assistance. Automatic submissions remain disabled.
 
-Use [backup/recovery](BACKUP_RECOVERY.md) and [release acceptance](RELEASE_ACCEPTANCE.md) before relying on the installation daily.
+See [completed acceptance results](ACCEPTANCE_RESULTS.md), [backup/recovery](BACKUP_RECOVERY.md) and the repeatable [release acceptance](RELEASE_ACCEPTANCE.md) method. Hosted synthetic tests do not claim an owner-data restore or exact HP/Dell desktop check.
 
 Do not invent a completion percentage. Discovery and intake are working, but quality, recovery and complete user acceptance matter more than raw listing counts.
 

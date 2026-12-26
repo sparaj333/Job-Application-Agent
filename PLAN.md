@@ -59,13 +59,13 @@ Acceptance: offline profile → job → screening → review → tracking/report
 Local database is private, permission-restricted, and excluded from Git; it is not encrypted. Use an encrypted home directory/disk and protect backups. Never expose the local HTTP service to a network or run it on an untrusted multi-user machine. Rules provide review triage, not legal determinations. A passed deadline marks a listing expired; absence of a deadline does not prove availability. Sources must be checked manually in Phase 1.
 
 
-## Reliability increments (implemented 2026-12-25; owner acceptance remains)
+## Reliability increments (implemented and objectively accepted 2026-12-25)
 
 1. Private SQLite snapshot/verify/restore CLI with integrity/schema/checksum checks, exclusive output and new-workspace-only restore. Restored automation is off, credentials are not transferred, approvals require renewed review. Synthetic recovery tests and [private Dell transfer instructions](docs/BACKUP_RECOVERY.md) are included; archives are not encrypted.
-2. A complete synthetic discovered-job → explicit source review → exact draft approval → Word → manual handoff → simulated tracking/duplicate guard test. Real browser/Word appearance and owner-data recovery remain [manual acceptance](docs/RELEASE_ACCEPTANCE.md); no real submission occurs in tests.
+2. A complete synthetic discovered-job → explicit source review → exact draft approval → Word → manual handoff → simulated tracking/duplicate guard test. Real Chromium/Firefox workflows, mobile overflow checks and LibreOffice rendering/text/page geometry have now [passed hosted acceptance](docs/ACCEPTANCE_RESULTS.md). Real owner-data recovery and physical power-cut exercises were not performed; no real submission occurs in tests.
 3. Local saved source/Gmail health in Setup guide, distinct expired/revoked authorization guidance and privacy-safe SDK refresh-error handling. No new scopes, probing or cooldown reset.
 4. Daily shortlist in live/saved reports with career, explicit USD pay, work arrangement and acceptable commute-area preferences. Relevance never clears eligibility or excludes low-pay/uncertain-location stretches. No inferred hours, currency, travel time or remote-country permission.
 
-Next: finish owner acceptance, then targeted email/provider/layout improvements. Optional encrypted backup UX, semantic tailoring, PDF, OS startup and permitted platform adapters are separate extensions. There is no two-way database sync or enabled automatic submission/messaging.
+The outstanding objective acceptance checks are complete; see [results](docs/ACCEPTANCE_RESULTS.md). Next work is optional targeted email/provider/layout improvement or environment-specific review. Optional encrypted backup UX, semantic tailoring, PDF, OS startup and permitted platform adapters are separate extensions. There is no two-way database sync or enabled automatic submission/messaging.
 
 The present application has no ChatGPT/OpenAI runtime dependency. Development-assistance access and installed application access are separate.

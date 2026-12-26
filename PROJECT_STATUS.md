@@ -2,6 +2,10 @@
 
 Last reviewed: **2026-12-25**. This is a description of the inspected code, not a guarantee about an arbitrary checkout. Update it when behavior, tests, dependencies, or deployment assumptions change.
 
+## Completed release acceptance — 2026-12-25
+
+[Hosted run 51882041352](https://github.com/sparaj333/Job-Application-Agent/actions/runs/51882041352) passed Python 3.10 core, Python 3.12 with optional Gmail libraries, and isolated real Chromium/Firefox + LibreOffice acceptance. The browsers exercised forms, discovery/review, revision approval, Word downloads, manual handoff, simulated tracking, health, mobile layout and source-edit download protection. LibreOffice rendered four downloaded documents plus a 120-row fixture; expected Unicode/text, private-proof exclusions, page boundaries and complete pagination passed. Recovery tests also passed. Read [the evidence and boundaries](docs/ACCEPTANCE_RESULTS.md). Test tools run only in CI/development; runtime dependencies remain unchanged. No owner records or real employer/mailbox operations were used. Exact HP/Dell desktop preferences and physical power failure are not claimed as tested.
+
 ## Purpose and current stage
 
 Job-Application-Agent is a personal job-search management application for one local user. It is intended to reduce work involved in finding realistic technical opportunities, comparing requirements with verified applicant facts, preparing truthful applications, and tracking progress.
@@ -289,7 +293,7 @@ Implemented 2026-12-25: private SQLite backup/verify/restore CLI; synthetic full
 - Daily report now contains up to ten active unsubmitted review candidates with ranking reasons and unchanged eligibility classifications. Applicant profile has explicit shortlist preferences. Pay compares only explicit USD amounts in the selected period; no hours, currency conversion or travel-time assumptions.
 - Setup guide reads `/api/health` for saved source/Gmail guidance without provider calls or keyring access. Expired/revoked refresh errors and HTTP 401 offer local reauthorization instructions without exposing provider bodies. Existing cooldowns and consent boundaries remain.
 
-Next: perform target-laptop acceptance, then improve specific email formats, permitted source coverage and document layout. Optional PDF/model adapters, encrypted backup UX, OS startup and multi-device merging remain extensions. Automatic submissions and employer messages stay disabled.
+Objective hosted browser/rendering acceptance is now complete. Next work is optional target-desktop review or specific email formats, permitted source coverage and layout preferences. Optional PDF/model adapters, encrypted backup UX, OS startup and multi-device merging remain extensions. Automatic submissions and employer messages stay disabled.
 
 See [PLAN.md](PLAN.md) for the full phase plan and [the continuation prompt](docs/HANDOFF_PROMPT.md) to transfer this context.
 
@@ -322,4 +326,4 @@ Direct-discovery expansion: Ashby's documented public posting feed is supported 
 
 The current app operates without ChatGPT or an OpenAI API. Its matching and drafting are local rules/templates; direct job feeds and optional Gmail use their own provider connections. Losing access to a development chat does not delete the installed source, local SQLite records, or OS-keyring credentials. Institution-managed ChatGPT account/history/tool access is a separate matter; keep project documentation independently accessible through the source repository.
 
-Basic live browser/feed intake and Gmail authorization/imports have been owner-reported working. Detailed private installation notes are intentionally excluded from public source. The backup, synthetic end-to-end workflow, saved health guidance and daily shortlist reliability increments are implemented. Before relying on unattended use, complete the target-laptop acceptance checklist, including real Word appearance and private recovery. Universal job-board parsing is not a prerequisite.
+Basic live browser/feed intake and Gmail authorization/imports have been owner-reported working. Detailed private installation notes are intentionally excluded from public source. The backup, synthetic end-to-end workflow, saved health guidance and daily shortlist reliability increments are implemented. Real-browser and LibreOffice objective checks have now passed; see docs/ACCEPTANCE_RESULTS.md. The target-laptop checklist remains an optional environment-specific check, and physical power-loss guarantees remain absent. Universal job-board parsing is not a prerequisite.

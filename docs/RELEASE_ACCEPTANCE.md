@@ -4,6 +4,8 @@ The original four phases have working increments. Real-browser and word-processo
 
 ## Automated evidence
 
+**Completed:** [run 51882041352 passed all three jobs](https://github.com/sparaj333/Job-Application-Agent/actions/runs/51882041352). See [recorded acceptance results](ACCEPTANCE_RESULTS.md) for the tested scope and boundaries.
+
 The synthetic workflow test exercises configured discovery with a mocked feed, unreviewed eligibility, explicit source/requirements review, preparation queue, verified/shareable-fact draft, protected Word export before approval, exact revision approval, Word XML content/privacy checks, manual original-listing handoff, simulated tracking, daily report and duplicate handoff blocking. No employer or mailbox is contacted. Additional tests cover backup recovery, shortlist ranking and saved connection health. Read the latest GitHub Actions result for the checked commit; do not rely on a test count from an older screenshot.
 
 ## Owner checks on the target Ubuntu laptop

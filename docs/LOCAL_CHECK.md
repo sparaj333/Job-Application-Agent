@@ -81,3 +81,8 @@ Use a synthetic match email with one title/company/city-state block followed by 
 ## Expanded direct discovery
 
 Open Find jobs after restart. Add North Bay & Bay Area employers and technical search terms, confirm the form changes without requests or saved-setting changes, and verify existing sources/custom terms remain. Review locations/strict filtering before saving. Save and find jobs; verify added board runs and errors under search history, cooldown preservation for previously configured sources, and source-linked jobs under Opportunities. Test an Ashby employer board through its normal fixed endpoint: public listed jobs only, full available descriptions, exact supplied compensation, hybrid versus remote retained, and no guessed eligibility. Repeated discovery must preserve manual decisions/listing text. New source endpoints need a real laptop smoke test; fixture/CI success alone does not certify provider availability.
+
+
+## Completed hosted browser and rendering coverage
+
+The formerly pending objective UI/document checks now pass in real isolated Chromium and Firefox, including profile/preferences, fixture discovery and source review, exact-revision approval, downloaded Word files, manual guide without sending, simulated tracking, reports/health, mobile overflow and stale-download protection. LibreOffice rendered the synthetic browser downloads and a 120-row fixture; expected text/Unicode, private-proof exclusions, printable bounds and complete pagination passed. Synthetic recovery checks passed too. See [completed results](ACCEPTANCE_RESULTS.md). This checklist remains available for the owner's exact desktop environment; no owner database/mailbox/credentials or physical power-cut exercise were used.

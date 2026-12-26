@@ -100,8 +100,10 @@ and an explainable daily shortlist with pay/arrangement/commute preferences.
 Read docs/BACKUP_RECOVERY.md and docs/RELEASE_ACCEPTANCE.md. Backups contain
 private data and are NOT encrypted; never include them in Git or chat. Restores
 start with automation off, Gmail disconnected and approvals requiring review.
-Next: target-laptop browser/Word/private restore acceptance, then targeted
-source/email/layout improvements. Never read/reset real applicant storage
+Objective Chromium/Firefox, mobile, actual LibreOffice rendering/pagination
+and synthetic recovery acceptance have now passed; see docs/ACCEPTANCE_RESULTS.md
+and run 51882041352. No owner records were used. Next work is optional
+target-desktop review or targeted source/email/layout improvements. Never read/reset real applicant storage
 without the owner's specific authorization. No real submissions in development.
 Optional later work: OS startup, PDF/layout polish, reviewed sources/adapters,
 and additional digest formats. No need to finish every parser before useful triage.

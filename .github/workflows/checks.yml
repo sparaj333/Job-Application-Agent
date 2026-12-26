@@ -70,7 +70,7 @@ jobs:
       - name: Render Word downloads and verify text, margins and pagination
         id: documents
         run: python tests/document_acceptance.py --output "$RUNNER_TEMP/jobagent-synthetic-acceptance"
-      - name: Acceptance result — ${{ steps.browser.outputs.result || steps.documents.outputs.result || 'passed' }}
+      - name: Acceptance result — browser ${{ steps.browser.outcome }}, documents ${{ steps.documents.outcome }} — ${{ steps.browser.outputs.result || steps.documents.outputs.result || 'no errors reported' }}
         if: always()
         run: python -c "print('Only synthetic records are used; see the test steps and retained evidence.')"
       - name: Retain synthetic acceptance evidence
